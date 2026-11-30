@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
-import { BookOpen, Music, ListMusic, LogOut, ShieldCheck } from "lucide-react";
+import { BookOpen, Music, ListMusic, Clock, LogOut, ShieldCheck } from "lucide-react";
 import { supabase } from "@/services/supabaseClient";
 import { JsonMigrationTool } from "./songbook/JsonMigrationTool";
-
 
 type UserRole = "super_admin" | "sacristia" | "coro" | null;
 
@@ -57,7 +56,6 @@ export function AdminDashboard() {
         if (error) setAuthError("Correo o contraseña incorrectos.");
     }
 
-    // Pantalla de Inicio de Sesión Único
     if (!session) {
         return (
             <main className="flex min-h-[75vh] items-center justify-center bg-slate-50 px-4 py-12 pt-24">
@@ -117,7 +115,6 @@ export function AdminDashboard() {
     return (
         <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
             <div className="mx-auto max-w-4xl px-4 sm:px-6">
-                {/* Cabecera */}
                 <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
                     <div>
                         <div className="flex items-center gap-2">
@@ -145,7 +142,6 @@ export function AdminDashboard() {
                     </button>
                 </div>
 
-                {/* Tarjetas por Rol */}
                 {loadingRole ? (
                     <p className="py-12 text-center text-sm text-slate-400">Cargando permisos...</p>
                 ) : !canManageIntenciones && !canManageChoir ? (
@@ -156,7 +152,7 @@ export function AdminDashboard() {
                     <div className="grid gap-4 sm:grid-cols-2">
                         {canManageIntenciones && (
                             <Link
-                                to="/admin-intenciones"
+                                to="/admin-intentions"
                                 className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-[#00a8c6]"
                             >
                                 <div className="mb-3 inline-flex rounded-xl bg-[#00a8c6]/15 p-3 text-[#008da5]">
@@ -189,7 +185,7 @@ export function AdminDashboard() {
                                 </Link>
 
                                 <Link
-                                    to="/admin-schemas/new"
+                                    to="/admin-schemas"
                                     className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-[#00a8c6]"
                                 >
                                     <div className="mb-3 inline-flex rounded-xl bg-amber-500/15 p-3 text-amber-700">
@@ -199,13 +195,29 @@ export function AdminDashboard() {
                                         Esquemas de Misa
                                     </h2>
                                     <p className="mt-1 text-sm text-slate-500">
-                                        Armar y ordenar los cantos por momento litúrgico (Entrada, Gloria, Comunión, Salida).
+                                        Ver todos los esquemas, editar cantos por momento litúrgico o crear uno nuevo.
+                                    </p>
+                                </Link>
+
+                                <Link
+                                    to="/admin-schedules"
+                                    className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-[#00a8c6]"
+                                >
+                                    <div className="mb-3 inline-flex rounded-xl bg-purple-500/15 p-3 text-purple-700">
+                                        <Clock size={24} />
+                                    </div>
+                                    <h2 className="text-lg font-bold text-slate-900 group-hover:text-purple-700">
+                                        Horarios y Coros
+                                    </h2>
+                                    <p className="mt-1 text-sm text-slate-500">
+                                        Asignar qué coro y qué esquema de cantos toca en cada horario de misa o fecha especial.
                                     </p>
                                 </Link>
                             </>
                         )}
                     </div>
                 )}
+
                 {role === "super_admin" && <JsonMigrationTool />}
             </div>
         </main>
