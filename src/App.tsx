@@ -20,6 +20,11 @@ import PastoralGroupPage from "@/components/pastoral/PastoralGroupPage";
 import Places from "@/components/places/Places";
 import Contact from "@/components/contact/Contact";
 import Prayers from "@/components/prayers/Prayers";
+import { ProtectedRoute } from "@/components/protected-route/ProtectedRoute";
+import { SongFullDetail } from "@/components/choir/SongFullDetail";
+import { SongForm } from "@/components/choir/SongForm";
+import { SchemaForm } from "@/components/choir/SchemaForm";
+
 
 // ============================================================
 // BUSCADOR DE CANTOS
@@ -309,6 +314,32 @@ function App() {
             path="/admin-intenciones"
             element={<AdminIntenciones />}
           />
+
+          {/* ==================================================
+              DETALLE DE CANTO (ACORDES, MELODÍA, LETRA Y VOCES)
+          ================================================== */}
+          <Route path="/song/:id" element={<SongFullDetail />} />
+          {/* ==================================================
+              ADMINISTRACIÓN DE CANTOS Y ESQUEMAS (PROTEGIDO)
+          ================================================== */}
+          <Route element={<ProtectedRoute />}>
+            <Route
+              path="/admin-songs/new"
+              element={<SongForm />}
+            />
+            <Route
+              path="/admin-songs/edit/:id"
+              element={<SongForm />}
+            />
+            <Route
+              path="/admin-schemas/new"
+              element={<SchemaForm />}
+            />
+            <Route
+              path="/admin-schemas/edit/:slug"
+              element={<SchemaForm />}
+            />
+          </Route>
 
         </Routes>
       </MainLayout>
