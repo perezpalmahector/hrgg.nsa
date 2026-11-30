@@ -1,8 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Plus, Search, Edit3, ListMusic, Trash2, X } from "lucide-react";
+import {
+    ArrowLeft,
+    Plus,
+    Search,
+    Edit3,
+    ListMusic,
+    Trash2,
+    X,
+    ChevronDown,
+    ChevronUp,
+    Eye,
+} from "lucide-react";
 import { supabase } from "@/services/supabaseClient";
 import { schemasService } from "@/services/schemas.service";
+
+interface SchemaSongPreview {
+    position: number;
+    liturgicalMoment: string | null;
+    songId: number;
+    songName: string;
+    chord: string;
+}
 
 interface SchemaSummary {
     playId: number;
@@ -11,11 +30,12 @@ interface SchemaSummary {
     liturgicalSeason: string | null;
     schemeYear: number | null;
     choirName: string | null;
-    songCount: number;
+    songs: SchemaSongPreview[];
 }
 
 export function SchemasList() {
     const [schemas, setSchemas] = useState<SchemaSummary[]>([]);
+    const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
     const [search, setSearch] = useState("");
     const [selectedSeason, setSelectedSeason] = useState("");
     const [selectedYear, setSelectedYear] = useState<number | "">("");
@@ -38,10 +58,15 @@ export function SchemasList() {
           liturgicalSeason:liturgical_season,
           schemeYear:scheme_year,
           choirGroup:pastoral_groups ( name ),
-          playlist_songs ( id )
+          playlist_songs (
+            position,
+            liturgicalMoment:liturgical_moment,
+            song:songs ( id, name, chord )
+          )
         `)
                 .eq("is_active", true)
-                .order("id", { ascending: true });
+                .order("id", { ascending: true })
+                .order("position", { referencedTable: "playlist_songs", ascending: true });
 
             if (error) throw error;
             setSchemas(
@@ -52,7 +77,15 @@ export function SchemasList() {
                     liturgicalSeason: row.liturgicalSeason ?? null,
                     schemeYear: row.schemeYear ?? null,
                     choirName: row.choirGroup?.name ?? null,
-                    songCount: row.playlist_songs?.length ?? 0,
+                    songs: (row.playlist_songs ?? [])
+                        .filter((ps: any) => ps.song)
+                        .map((ps: any) => ({
+                            position: ps.position,
+                            liturgicalMoment: ps.liturgicalMoment ?? null,
+                            songId: ps.song.id,
+                            songName: ps.song.name,
+                            chord: ps.song.chord,
+                        })),
                 }))
             );
         } finally {
@@ -60,16 +93,23 @@ export function SchemasList() {
         }
     }
 
+    const toggleExpand = (playId: number) => {
+        setExpandedIds((prev) => ({ ...prev, [playId]: !prev[playId] }));
+    };
+
     async function handleDelete(id: number, name: string) {
         if (!window.confirm(`¿Deseas desactivar el esquema "${name}"?`)) return;
         await schemasService.deleteSchema(id);
         loadSchemas();
     }
-
     const uniqueSeasons = useMemo(
         () =>
             Array.from(
-                new Set(schemas.map((s) => s.liturgicalSeason).filter((v): v is string => Boolean(v)))
+                new Set(
+                    schemas
+                        .map((s) => s.liturgicalSeason)
+                        .filter((v): v is string => Boolean(v))
+                )
             ).sort((a, b) => a.localeCompare(b, "es")),
         [schemas]
     );
@@ -77,7 +117,11 @@ export function SchemasList() {
     const uniqueYears = useMemo(
         () =>
             Array.from(
-                new Set(schemas.map((s) => s.schemeYear).filter((v): v is number => v !== null))
+                new Set(
+                    schemas
+                        .map((s) => s.schemeYear)
+                        .filter((v): v is number => v !== null)
+                )
             ).sort((a, b) => b - a),
         [schemas]
     );
@@ -85,7 +129,11 @@ export function SchemasList() {
     const uniqueChoirs = useMemo(
         () =>
             Array.from(
-                new Set(schemas.map((s) => s.choirName).filter((v): v is string => Boolean(v)))
+                new Set(
+                    schemas
+                        .map((s) => s.choirName)
+                        .filter((v): v is string => Boolean(v))
+                )
             ).sort((a, b) => a.localeCompare(b, "es")),
         [schemas]
     );
@@ -96,7 +144,8 @@ export function SchemasList() {
             const matchesText =
                 !term ||
                 s.name.toLowerCase().includes(term) ||
-                s.slugPlayList.toLowerCase().includes(term);
+                s.slugPlayList.toLowerCase().includes(term) ||
+                s.songs.some((sg) => sg.songName.toLowerCase().includes(term));
 
             const matchesSeason =
                 !selectedSeason ||
@@ -116,7 +165,9 @@ export function SchemasList() {
         });
     }, [schemas, search, selectedSeason, selectedYear, selectedChoir]);
 
-    const hasFilters = Boolean(search || selectedSeason || selectedYear !== "" || selectedChoir);
+    const hasFilters = Boolean(
+        search || selectedSeason || selectedYear !== "" || selectedChoir
+    );
 
     const clearFilters = () => {
         setSearch("");
@@ -124,6 +175,7 @@ export function SchemasList() {
         setSelectedYear("");
         setSelectedChoir("");
     };
+
     return (
         <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
             <div className="mx-auto max-w-4xl px-4 sm:px-6">
@@ -162,7 +214,7 @@ export function SchemasList() {
                         />
                         <input
                             type="text"
-                            placeholder="Buscar esquema por nombre o código (slug)..."
+                            placeholder="Buscar esquema por nombre, código o canto incluido..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none"
@@ -228,7 +280,6 @@ export function SchemasList() {
                         </div>
                     )}
                 </div>
-
                 {/* Listado de Esquemas */}
                 {loading ? (
                     <p className="py-12 text-center text-sm text-slate-400">
@@ -243,63 +294,141 @@ export function SchemasList() {
                     </div>
                 ) : (
                     <div className="space-y-2.5">
-                        {filtered.map((sc) => (
-                            <div
-                                key={sc.playId}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-[#00a8c6]/40"
-                            >
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-800">
-                                            {sc.slugPlayList}
-                                        </span>
+                        {filtered.map((sc) => {
+                            const isExpanded = Boolean(expandedIds[sc.playId]);
+                            return (
+                                <div
+                                    key={sc.playId}
+                                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-[#00a8c6]/40"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-800">
+                                                    {sc.slugPlayList}
+                                                </span>
 
-                                        {sc.liturgicalSeason && (
-                                            <span className="rounded-lg bg-purple-50 px-2.5 py-0.5 text-xs font-bold text-purple-700">
-                                                {sc.liturgicalSeason}
-                                            </span>
-                                        )}
+                                                {sc.liturgicalSeason && (
+                                                    <span className="rounded-lg bg-purple-50 px-2.5 py-0.5 text-xs font-bold text-purple-700">
+                                                        {sc.liturgicalSeason}
+                                                    </span>
+                                                )}
 
-                                        {sc.schemeYear && (
-                                            <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
-                                                {sc.schemeYear}
-                                            </span>
-                                        )}
+                                                {sc.schemeYear && (
+                                                    <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                                                        {sc.schemeYear}
+                                                    </span>
+                                                )}
 
-                                        <span className="text-xs font-semibold text-slate-500">
-                                            · {sc.songCount} {sc.songCount === 1 ? "canto" : "cantos"}
-                                        </span>
+                                                <span className="text-xs font-semibold text-slate-500">
+                                                    · {sc.songs.length}{" "}
+                                                    {sc.songs.length === 1 ? "canto" : "cantos"}
+                                                </span>
+                                            </div>
+
+                                            <h2 className="mt-1 truncate text-base font-bold text-slate-900">
+                                                {sc.name}
+                                            </h2>
+
+                                            {sc.choirName && (
+                                                <p className="mt-0.5 text-xs font-medium text-[#008da5]">
+                                                    Coro: {sc.choirName}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleExpand(sc.playId)}
+                                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                                            >
+                                                {isExpanded ? (
+                                                    <>
+                                                        <ChevronUp size={14} /> Ocultar cantos
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <ChevronDown size={14} /> Ver cantos
+                                                    </>
+                                                )}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDelete(sc.playId, sc.name)}
+                                                className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                                title="Eliminar esquema"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+
+                                            <Link
+                                                to={`/admin-schemas/edit/${sc.slugPlayList}`}
+                                                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                                            >
+                                                <Edit3 size={14} /> Editar
+                                            </Link>
+                                        </div>
                                     </div>
 
-                                    <h2 className="mt-1 truncate text-base font-bold text-slate-900">
-                                        {sc.name}
-                                    </h2>
+                                    {/* Lista desplegable de cantos del esquema */}
+                                    {isExpanded && (
+                                        <div className="mt-3 border-t border-slate-100 pt-3">
+                                            {sc.songs.length === 0 ? (
+                                                <p className="text-xs text-slate-400">
+                                                    Este esquema aún no tiene cantos asignados.
+                                                </p>
+                                            ) : (
+                                                <ol className="space-y-1.5">
+                                                    {sc.songs.map((sg, idx) => (
+                                                        <li
+                                                            key={`${sc.playId}-${sg.songId}-${idx}`}
+                                                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs"
+                                                        >
+                                                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                                                <span className="font-bold text-slate-400">
+                                                                    {idx + 1}.
+                                                                </span>
+                                                                {sg.liturgicalMoment && (
+                                                                    <span className="rounded-md bg-[#00a8c6]/15 px-2 py-0.5 font-bold text-[#008da5]">
+                                                                        {sg.liturgicalMoment}
+                                                                    </span>
+                                                                )}
+                                                                <Link
+                                                                    to={`/song/${sg.songId}`}
+                                                                    className="truncate font-semibold text-slate-800 hover:text-[#008da5] hover:underline"
+                                                                >
+                                                                    {sg.songName}
+                                                                </Link>
+                                                                <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-500">
+                                                                    {sg.chord}
+                                                                </span>
+                                                            </div>
 
-                                    {sc.choirName && (
-                                        <p className="mt-0.5 text-xs font-medium text-[#008da5]">
-                                            Coro: {sc.choirName}
-                                        </p>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Link
+                                                                    to={`/song/${sg.songId}`}
+                                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#008da5]"
+                                                                >
+                                                                    <Eye size={12} /> Ver
+                                                                </Link>
+                                                                <Link
+                                                                    to={`/admin-songs/edit/${sg.songId}`}
+                                                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-amber-700"
+                                                                >
+                                                                    <Edit3 size={12} /> Editar
+                                                                </Link>
+                                                            </div>
+                                                        </li>
+                                                    ))}
+                                                </ol>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
-
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDelete(sc.playId, sc.name)}
-                                        className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                                        title="Eliminar esquema"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                    <Link
-                                        to={`/admin-schemas/edit/${sc.slugPlayList}`}
-                                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                                    >
-                                        <Edit3 size={14} /> Editar
-                                    </Link>
-                                </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </div>
