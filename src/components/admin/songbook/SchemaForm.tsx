@@ -1,8 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Plus, Save, ArrowUp, ArrowDown, Trash2, ListMusic } from "lucide-react";
+import {
+    ArrowLeft,
+    Plus,
+    Save,
+    ArrowUp,
+    ArrowDown,
+    Trash2,
+    ListMusic,
+    Eye,
+    Edit3,
+} from "lucide-react";
 import { schemasService } from "@/services/schemas.service";
 import { songsService } from "@/services/songs.service";
+import {
+    pastoralGroupsService,
+    type PastoralGroup,
+} from "@/services/pastoral-groups.service";
 import type { Song } from "@/services/models/music.model";
 
 interface SelectedSchemaItem {
@@ -12,6 +26,18 @@ interface SelectedSchemaItem {
     liturgicalMoment: string;
 }
 
+const LITURGICAL_SEASONS = [
+    "Tiempo Ordinario",
+    "Adviento",
+    "Navidad",
+    "Cuaresma",
+    "Semana Santa",
+    "Pascua",
+    "Festividad / Solemnidad",
+    "Misa Exequial / Difuntos",
+    "Hora Santa / Adoración",
+];
+
 export function SchemaForm() {
     const { slug } = useParams();
     const navigate = useNavigate();
@@ -19,6 +45,11 @@ export function SchemaForm() {
     const [schemaId, setSchemaId] = useState<number | undefined>(undefined);
     const [currentSlug, setCurrentSlug] = useState("");
     const [name, setName] = useState("");
+    const [liturgicalSeason, setLiturgicalSeason] = useState("");
+    const [schemeYear, setSchemeYear] = useState<number | "">("");
+    const [choirGroupId, setChoirGroupId] = useState<number | "">("");
+
+    const [choirs, setChoirs] = useState<PastoralGroup[]>([]);
     const [allSongs, setAllSongs] = useState<Song[]>([]);
     const [items, setItems] = useState<SelectedSchemaItem[]>([]);
     const [selectedSongId, setSelectedSongId] = useState<number | "">("");
@@ -27,34 +58,47 @@ export function SchemaForm() {
 
     useEffect(() => {
         songsService.getSongs().then(setAllSongs);
+        pastoralGroupsService.getChoirsOnly().then(setChoirs);
+
         if (slug) {
-            schemasService.getSchemaBySlug(slug).then(schema => {
+            schemasService.getSchemaBySlug(slug).then((schema) => {
                 setSchemaId(schema.playId);
                 setCurrentSlug(schema.slugPlayList);
                 setName(schema.name);
-                setItems(schema.items.map(it => ({
-                    songId: it.song.id,
-                    songName: it.song.name,
-                    chord: it.song.chord,
-                    liturgicalMoment: it.liturgicalMoment ?? ""
-                })));
+                setLiturgicalSeason(schema.liturgicalSeason ?? "");
+                setSchemeYear(schema.schemeYear ?? "");
+                setChoirGroupId(schema.choirGroupId ?? "");
+                setItems(
+                    schema.items.map((it) => ({
+                        songId: it.song.id,
+                        songName: it.song.name,
+                        chord: it.song.chord,
+                        liturgicalMoment: it.liturgicalMoment ?? "",
+                    }))
+                );
             });
         }
     }, [slug]);
 
     const handleAddSong = () => {
         if (!selectedSongId) return;
-        const found = allSongs.find(s => s.id === Number(selectedSongId));
+        const found = allSongs.find((s) => s.id === Number(selectedSongId));
         if (!found) return;
-        setItems(prev => [...prev, {
-            songId: found.id, songName: found.name, chord: found.chord, liturgicalMoment: momentInput.trim()
-        }]);
+        setItems((prev) => [
+            ...prev,
+            {
+                songId: found.id,
+                songName: found.name,
+                chord: found.chord,
+                liturgicalMoment: momentInput.trim(),
+            },
+        ]);
         setSelectedSongId("");
         setMomentInput("");
     };
 
     const moveItem = (index: number, dir: -1 | 1) => {
-        setItems(prev => {
+        setItems((prev) => {
             const copy = [...prev];
             const target = index + dir;
             [copy[index], copy[target]] = [copy[target], copy[index]];
@@ -66,17 +110,28 @@ export function SchemaForm() {
         if (!name.trim()) return;
         setLoading(true);
         try {
-            const generatedSlug = currentSlug || crypto.randomUUID().replace(/-/g, "").substring(0, 12).toUpperCase();
+            const generatedSlug =
+                currentSlug ||
+                crypto.randomUUID().replace(/-/g, "").substring(0, 12).toUpperCase();
             await schemasService.saveSchema(
-                { id: schemaId, name, slug: generatedSlug },
-                items.map(it => ({ songId: it.songId, liturgicalMoment: it.liturgicalMoment }))
+                {
+                    id: schemaId,
+                    name,
+                    slug: generatedSlug,
+                    liturgicalSeason: liturgicalSeason || null,
+                    schemeYear: schemeYear === "" ? null : Number(schemeYear),
+                    choirGroupId: choirGroupId === "" ? null : Number(choirGroupId),
+                },
+                items.map((it) => ({
+                    songId: it.songId,
+                    liturgicalMoment: it.liturgicalMoment,
+                }))
             );
             navigate("/admin-schemas");
         } finally {
             setLoading(false);
         }
     };
-
     return (
         <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
             <div className="mx-auto max-w-3xl px-4 sm:px-6">
@@ -91,57 +146,147 @@ export function SchemaForm() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                        <Link to="/admin-schemas"
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 sm:text-sm">
+                        <Link
+                            to="/admin-schemas"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 sm:text-sm"
+                        >
                             <ArrowLeft size={15} /> Esquemas
                         </Link>
-                        <button type="button" onClick={handleSave} disabled={!name.trim() || loading}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a8c6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#008da5] disabled:opacity-50 sm:text-sm">
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={!name.trim() || loading}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a8c6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#008da5] disabled:opacity-50 sm:text-sm"
+                        >
                             <Save size={15} /> {loading ? "Guardando..." : "Guardar Esquema"}
                         </button>
                     </div>
                 </div>
 
-                <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Nombre del Esquema (Ej. Domingo XXII Tiempo Ordinario) *
-                    </label>
-                    <input value={name} onChange={e => setName(e.target.value)}
-                        placeholder="Escribe el nombre de la celebración..."
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
+                {/* Metadatos del Esquema */}
+                <div className="mb-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <div>
+                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Nombre del Esquema (Ej. Domingo XXII Tiempo Ordinario) *
+                        </label>
+                        <input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Escribe el nombre de la celebración..."
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                        />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        <div>
+                            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                                Tiempo Litúrgico (Opcional)
+                            </label>
+                            <select
+                                value={liturgicalSeason}
+                                onChange={(e) => setLiturgicalSeason(e.target.value)}
+                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                            >
+                                <option value="">-- Sin especificar --</option>
+                                {LITURGICAL_SEASONS.map((season) => (
+                                    <option key={season} value={season}>
+                                        {season}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                                Año (Opcional)
+                            </label>
+                            <input
+                                type="number"
+                                min={2020}
+                                max={2100}
+                                value={schemeYear}
+                                onChange={(e) =>
+                                    setSchemeYear(e.target.value ? Number(e.target.value) : "")
+                                }
+                                placeholder="Ej. 2026"
+                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                                Coro (Opcional)
+                            </label>
+                            <select
+                                value={choirGroupId}
+                                onChange={(e) =>
+                                    setChoirGroupId(e.target.value ? Number(e.target.value) : "")
+                                }
+                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                            >
+                                <option value="">-- General / Cualquier coro --</option>
+                                {choirs.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
+                {/* Selector para agregar cantos */}
                 <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                     <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
                         + Agregar canto al esquema
                     </p>
                     <div className="grid gap-2.5 sm:grid-cols-[180px_1fr_auto]">
-                        <input value={momentInput} onChange={e => setMomentInput(e.target.value)}
+                        <input
+                            value={momentInput}
+                            onChange={(e) => setMomentInput(e.target.value)}
                             placeholder="Momento (Entrada, Gloria...)"
-                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
-                        <select value={selectedSongId} onChange={e => setSelectedSongId(e.target.value ? Number(e.target.value) : "")}
-                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none">
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                        />
+                        <select
+                            value={selectedSongId}
+                            onChange={(e) =>
+                                setSelectedSongId(e.target.value ? Number(e.target.value) : "")
+                            }
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                        >
                             <option value="">-- Selecciona un canto --</option>
-                            {allSongs.map(s => <option key={s.id} value={s.id}>{s.name} ({s.chord})</option>)}
+                            {allSongs.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {s.name} ({s.chord})
+                                </option>
+                            ))}
                         </select>
-                        <button type="button" onClick={handleAddSong}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">
+                        <button
+                            type="button"
+                            onClick={handleAddSong}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                        >
                             <Plus size={16} /> Agregar
                         </button>
                     </div>
                 </div>
-
+                {/* Lista de cantos del esquema con links directos a Ver y Editar */}
                 <div className="space-y-2.5">
                     {items.length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
                             <ListMusic size={28} className="mx-auto mb-2 text-slate-300" />
-                            <p className="text-sm text-slate-500">Aún no hay cantos agregados a este esquema.</p>
+                            <p className="text-sm text-slate-500">
+                                Aún no hay cantos agregados a este esquema.
+                            </p>
                         </div>
                     ) : (
                         items.map((it, idx) => (
-                            <div key={idx} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
+                            <div
+                                key={idx}
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                            >
+                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
                                         {idx + 1}
                                     </span>
                                     {it.liturgicalMoment && (
@@ -149,22 +294,62 @@ export function SchemaForm() {
                                             {it.liturgicalMoment}
                                         </span>
                                     )}
-                                    <span className="font-bold text-slate-900">{it.songName}</span>
+                                    <Link
+                                        to={`/song/${it.songId}`}
+                                        target="_blank"
+                                        className="font-bold text-slate-900 hover:text-[#008da5] hover:underline"
+                                        title="Abrir vista completa del canto"
+                                    >
+                                        {it.songName}
+                                    </Link>
                                     <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
                                         {it.chord}
                                     </span>
                                 </div>
+
                                 <div className="flex items-center gap-1.5">
-                                    <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0}
-                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30">
+                                    <Link
+                                        to={`/song/${it.songId}`}
+                                        target="_blank"
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 hover:text-[#008da5]"
+                                        title="Ver canto"
+                                    >
+                                        <Eye size={15} />
+                                    </Link>
+                                    <Link
+                                        to={`/admin-songs/edit/${it.songId}`}
+                                        target="_blank"
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 hover:text-amber-700"
+                                        title="Editar canto y arreglos de voces"
+                                    >
+                                        <Edit3 size={15} />
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={() => moveItem(idx, -1)}
+                                        disabled={idx === 0}
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30"
+                                        title="Subir"
+                                    >
                                         <ArrowUp size={15} />
                                     </button>
-                                    <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1}
-                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30">
+                                    <button
+                                        type="button"
+                                        onClick={() => moveItem(idx, 1)}
+                                        disabled={idx === items.length - 1}
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30"
+                                        title="Bajar"
+                                    >
                                         <ArrowDown size={15} />
                                     </button>
-                                    <button type="button" onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}
-                                        className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setItems((prev) => prev.filter((_, i) => i !== idx))
+                                        }
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                        title="Quitar del esquema"
+                                    >
                                         <Trash2 size={15} />
                                     </button>
                                 </div>

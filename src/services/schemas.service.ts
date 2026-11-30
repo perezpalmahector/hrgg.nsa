@@ -1,18 +1,14 @@
 import { supabase } from "./supabaseClient";
 import type { Playlist } from "./models/music.model";
 
+export interface ExtendedPlaylist extends Playlist {
+  liturgicalSeason?: string | null;
+  schemeYear?: number | null;
+  choirGroupId?: number | null;
+}
+
 export const schemasService = {
   async getSchemas() {
-    const { data, error } = await supabase
-      .from("playlists")
-      .select("playId:id, slugPlayList:slug, name")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return data ?? [];
-  },
-
-  async getSchemaBySlug(slug: string): Promise<Playlist> {
     const { data, error } = await supabase
       .from("playlists")
       .select(
@@ -20,6 +16,29 @@ export const schemasService = {
         playId:id,
         slugPlayList:slug,
         name,
+        liturgicalSeason:liturgical_season,
+        schemeYear:scheme_year,
+        choirGroupId:choir_group_id,
+        choirGroup:pastoral_groups ( id, name )
+      `,
+      )
+      .eq("is_active", true)
+      .order("id", { ascending: true });
+    if (error) throw error;
+    return data ?? [];
+  },
+
+  async getSchemaBySlug(slug: string): Promise<ExtendedPlaylist> {
+    const { data, error } = await supabase
+      .from("playlists")
+      .select(
+        `
+        playId:id,
+        slugPlayList:slug,
+        name,
+        liturgicalSeason:liturgical_season,
+        schemeYear:scheme_year,
+        choirGroupId:choir_group_id,
         playlist_songs (
           id,
           position,
@@ -38,6 +57,9 @@ export const schemasService = {
       playId: data.playId,
       slugPlayList: data.slugPlayList,
       name: data.name,
+      liturgicalSeason: data.liturgicalSeason ?? null,
+      schemeYear: data.schemeYear ?? null,
+      choirGroupId: data.choirGroupId ?? null,
       items: (data.playlist_songs || []) as unknown as Playlist["items"],
     };
   },
@@ -50,6 +72,9 @@ export const schemasService = {
         id,
         slug,
         name,
+        liturgical_season,
+        scheme_year,
+        choir_group_id,
         playlist_songs (
           position,
           liturgical_moment,
@@ -74,6 +99,7 @@ export const schemasService = {
                 song_text,
                 voices:song_detail_voices (
                   choir_id,
+                  arrangement_name,
                   start_index,
                   end_index,
                   voicePart:voice_parts ( name, color_hex )
@@ -92,17 +118,32 @@ export const schemasService = {
     if (error) throw error;
     return data;
   },
-
   async saveSchema(
-    schemaData: { id?: number; name: string; slug: string },
+    schemaData: {
+      id?: number;
+      name: string;
+      slug: string;
+      liturgicalSeason?: string | null;
+      schemeYear?: number | null;
+      choirGroupId?: number | null;
+    },
     items: { songId: number; liturgicalMoment?: string }[],
   ) {
     let playlistId = schemaData.id;
+    const headerPayload = {
+      name: schemaData.name.trim(),
+      slug: schemaData.slug.trim(),
+      liturgical_season: schemaData.liturgicalSeason?.trim() || null,
+      scheme_year: schemaData.schemeYear ? Number(schemaData.schemeYear) : null,
+      choir_group_id: schemaData.choirGroupId
+        ? Number(schemaData.choirGroupId)
+        : null,
+    };
 
     if (playlistId) {
       const { error } = await supabase
         .from("playlists")
-        .update({ name: schemaData.name, slug: schemaData.slug })
+        .update(headerPayload)
         .eq("id", playlistId);
       if (error) throw error;
       await supabase
@@ -112,7 +153,7 @@ export const schemasService = {
     } else {
       const { data, error } = await supabase
         .from("playlists")
-        .insert({ name: schemaData.name, slug: schemaData.slug })
+        .insert({ ...headerPayload, is_active: true })
         .select()
         .single();
       if (error) throw error;

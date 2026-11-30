@@ -1,12 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UserPlus, X } from "lucide-react";
 import { supabase } from "@/services/supabaseClient";
-import { parishData } from "@/services/parishData";
+import {
+    pastoralGroupsService,
+    type PastoralGroup,
+} from "@/services/pastoral-groups.service";
 
 interface VoiceAssignerProps {
     selectedText: string;
     voices: any[];
-    onSelectVoice: (voicePartId: number, choirId: number | null) => void;
+    onSelectVoice: (
+        voicePartId: number,
+        choirId: number | null,
+        arrangementName: string
+    ) => void;
     onVoiceCreated: (newVoice: any) => void;
     onClose: () => void;
 }
@@ -18,12 +25,21 @@ export function VoiceAssigner({
     onVoiceCreated,
     onClose,
 }: VoiceAssignerProps) {
+    const [choirs, setChoirs] = useState<PastoralGroup[]>([]);
     const [selectedChoirId, setSelectedChoirId] = useState<number | null>(null);
+    const [arrangementName, setArrangementName] = useState("Arreglo Principal");
     const [newVoiceName, setNewVoiceName] = useState("");
     const [newVoiceColor, setNewVoiceColor] = useState("#00a8c6");
 
+    useEffect(() => {
+        pastoralGroupsService.getChoirsOnly().then(setChoirs);
+    }, []);
+
     const filteredVoices = voices.filter(
-        (v) => v.choirId === null || v.choirId === undefined || v.choirId === selectedChoirId
+        (v) =>
+            v.choirId === null ||
+            v.choirId === undefined ||
+            v.choirId === selectedChoirId
     );
 
     const handleCreatePerson = async () => {
@@ -42,7 +58,11 @@ export function VoiceAssigner({
         if (!error && data) {
             onVoiceCreated(data);
             setNewVoiceName("");
-            onSelectVoice(data.id, selectedChoirId);
+            onSelectVoice(
+                data.id,
+                selectedChoirId,
+                arrangementName.trim() || "Arreglo Principal"
+            );
         }
     };
 
@@ -52,33 +72,57 @@ export function VoiceAssigner({
                 <span className="text-xs font-bold text-slate-700">
                     Asignar voz a: <span className="text-[#008da5]">"{selectedText}"</span>
                 </span>
-                <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700">
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="text-slate-400 hover:text-slate-700"
+                >
                     <X size={15} />
                 </button>
             </div>
 
-            <select
-                value={selectedChoirId ?? ""}
-                onChange={(e) => setSelectedChoirId(e.target.value ? Number(e.target.value) : null)}
-                className="mb-2.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#00a8c6] focus:outline-none"
-            >
-                <option value="">Todos los coros (Voz general)</option>
-                {parishData.choirs.map((c) => (
-                    <option key={c.choirId} value={c.choirId}>
-                        Solo para: {c.choirName}
-                    </option>
-                ))}
-            </select>
+            <div className="mb-2.5 grid gap-2 sm:grid-cols-2">
+                <select
+                    value={selectedChoirId ?? ""}
+                    onChange={(e) =>
+                        setSelectedChoirId(e.target.value ? Number(e.target.value) : null)
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#00a8c6] focus:outline-none"
+                >
+                    <option value="">Todos los coros (Voz general)</option>
+                    {choirs.map((c) => (
+                        <option key={c.id} value={c.id}>
+                            Solo para: {c.name}
+                        </option>
+                    ))}
+                </select>
+
+                <input
+                    value={arrangementName}
+                    onChange={(e) => setArrangementName(e.target.value)}
+                    placeholder="Nombre del arreglo (ej. Dominical, Solemne)..."
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#00a8c6] focus:outline-none"
+                />
+            </div>
 
             <div className="mb-3 flex flex-wrap gap-1.5">
                 {filteredVoices.map((v: any) => (
                     <button
                         key={v.id}
                         type="button"
-                        onClick={() => onSelectVoice(v.id, selectedChoirId)}
+                        onClick={() =>
+                            onSelectVoice(
+                                v.id,
+                                selectedChoirId,
+                                arrangementName.trim() || "Arreglo Principal"
+                            )
+                        }
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-[#00a8c6]"
                     >
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: v.colorHex }} />
+                        <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: v.colorHex }}
+                        />
                         {v.name}
                     </button>
                 ))}

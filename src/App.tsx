@@ -24,6 +24,7 @@ import { SongForm } from "@/components/admin/songbook/SongForm";
 import { SongsList } from "@/components/admin/songbook/SongsList";
 import { SchemasList } from "@/components/admin/songbook/SchemasList";
 import { SchedulesManager } from "@/components/admin/songbook/SchedulesManager";
+import { PastoralGroupsManager } from "@/components/admin/songbook/PastoralGroupsManager";
 import { SchemaForm } from "@/components/admin/songbook/SchemaForm";
 
 
@@ -104,6 +105,7 @@ function App() {
             <Route path="/admin-schemas/new" element={<SchemaForm />} />
             <Route path="/admin-schemas/edit/:slug" element={<SchemaForm />} />
             <Route path="/admin-schedules" element={<SchedulesManager />} />
+            <Route path="/admin-groups" element={<PastoralGroupsManager />} />
           </Route>
         </Routes>
       </MainLayout>
