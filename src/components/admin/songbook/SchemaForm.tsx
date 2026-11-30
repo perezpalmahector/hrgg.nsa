@@ -1,0 +1,180 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Plus, Save, ArrowUp, ArrowDown, Trash2, ListMusic } from "lucide-react";
+import { schemasService } from "@/services/schemas.service";
+import { songsService } from "@/services/songs.service";
+import type { Song } from "@/services/models/music.model";
+
+interface SelectedSchemaItem {
+    songId: number;
+    songName: string;
+    chord: string;
+    liturgicalMoment: string;
+}
+
+export function SchemaForm() {
+    const { slug } = useParams();
+    const navigate = useNavigate();
+
+    const [schemaId, setSchemaId] = useState<number | undefined>(undefined);
+    const [currentSlug, setCurrentSlug] = useState("");
+    const [name, setName] = useState("");
+    const [allSongs, setAllSongs] = useState<Song[]>([]);
+    const [items, setItems] = useState<SelectedSchemaItem[]>([]);
+    const [selectedSongId, setSelectedSongId] = useState<number | "">("");
+    const [momentInput, setMomentInput] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        songsService.getSongs().then(setAllSongs);
+        if (slug) {
+            schemasService.getSchemaBySlug(slug).then(schema => {
+                setSchemaId(schema.playId);
+                setCurrentSlug(schema.slugPlayList);
+                setName(schema.name);
+                setItems(schema.items.map(it => ({
+                    songId: it.song.id,
+                    songName: it.song.name,
+                    chord: it.song.chord,
+                    liturgicalMoment: it.liturgicalMoment ?? ""
+                })));
+            });
+        }
+    }, [slug]);
+
+    const handleAddSong = () => {
+        if (!selectedSongId) return;
+        const found = allSongs.find(s => s.id === Number(selectedSongId));
+        if (!found) return;
+        setItems(prev => [...prev, {
+            songId: found.id, songName: found.name, chord: found.chord, liturgicalMoment: momentInput.trim()
+        }]);
+        setSelectedSongId("");
+        setMomentInput("");
+    };
+
+    const moveItem = (index: number, dir: -1 | 1) => {
+        setItems(prev => {
+            const copy = [...prev];
+            const target = index + dir;
+            [copy[index], copy[target]] = [copy[target], copy[index]];
+            return copy;
+        });
+    };
+
+    const handleSave = async () => {
+        if (!name.trim()) return;
+        setLoading(true);
+        try {
+            const generatedSlug = currentSlug || crypto.randomUUID().replace(/-/g, "").substring(0, 12).toUpperCase();
+            await schemasService.saveSchema(
+                { id: schemaId, name, slug: generatedSlug },
+                items.map(it => ({ songId: it.songId, liturgicalMoment: it.liturgicalMoment }))
+            );
+            navigate("/admin");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
+            <div className="mx-auto max-w-3xl px-4 sm:px-6">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#00a8c6]">
+                            Ministerio de Música
+                        </p>
+                        <h1 className="text-2xl font-bold text-slate-900">
+                            {slug ? "Editar Esquema de Misa" : "Nuevo Esquema de Misa"}
+                        </h1>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Link to="/admin"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 sm:text-sm">
+                            <ArrowLeft size={15} /> Panel
+                        </Link>
+                        <button type="button" onClick={handleSave} disabled={!name.trim() || loading}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a8c6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#008da5] disabled:opacity-50 sm:text-sm">
+                            <Save size={15} /> {loading ? "Guardando..." : "Guardar Esquema"}
+                        </button>
+                    </div>
+                </div>
+
+                <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Nombre del Esquema (Ej. Domingo XXII Tiempo Ordinario) *
+                    </label>
+                    <input value={name} onChange={e => setName(e.target.value)}
+                        placeholder="Escribe el nombre de la celebración..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
+                </div>
+
+                <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+                        + Agregar canto al esquema
+                    </p>
+                    <div className="grid gap-2.5 sm:grid-cols-[180px_1fr_auto]">
+                        <input value={momentInput} onChange={e => setMomentInput(e.target.value)}
+                            placeholder="Momento (Entrada, Gloria...)"
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
+                        <select value={selectedSongId} onChange={e => setSelectedSongId(e.target.value ? Number(e.target.value) : "")}
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none">
+                            <option value="">-- Selecciona un canto --</option>
+                            {allSongs.map(s => <option key={s.id} value={s.id}>{s.name} ({s.chord})</option>)}
+                        </select>
+                        <button type="button" onClick={handleAddSong}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700">
+                            <Plus size={16} /> Agregar
+                        </button>
+                    </div>
+                </div>
+
+                <div className="space-y-2.5">
+                    {items.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+                            <ListMusic size={28} className="mx-auto mb-2 text-slate-300" />
+                            <p className="text-sm text-slate-500">Aún no hay cantos agregados a este esquema.</p>
+                        </div>
+                    ) : (
+                        items.map((it, idx) => (
+                            <div key={idx} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
+                                        {idx + 1}
+                                    </span>
+                                    {it.liturgicalMoment && (
+                                        <span className="rounded-lg bg-[#00a8c6]/15 px-2.5 py-0.5 text-xs font-extrabold text-[#008da5]">
+                                            {it.liturgicalMoment}
+                                        </span>
+                                    )}
+                                    <span className="font-bold text-slate-900">{it.songName}</span>
+                                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                                        {it.chord}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0}
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30">
+                                        <ArrowUp size={15} />
+                                    </button>
+                                    <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1}
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-30">
+                                        <ArrowDown size={15} />
+                                    </button>
+                                    <button type="button" onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}
+                                        className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">
+                                        <Trash2 size={15} />
+                                    </button>
+                                </div>
+                            </div>
+                        ))
+                    )}
+                </div>
+            </div>
+        </main>
+    );
+}
+
+export default SchemaForm;
