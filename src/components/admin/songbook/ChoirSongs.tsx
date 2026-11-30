@@ -5,12 +5,11 @@ import { schemasService } from "@/services/schemas.service";
 import { schedulesService } from "@/services/schedules.service";
 import { mapSupabaseSongToDetailSong } from "@/services/utils/song-mapper.util";
 
-import { ChoirHeader } from "@/components/choir/ChoirHeader";
-import { SongList } from "@/components/choir/SongList";
-import { SongDetail, type Song } from "@/components/choir/SongDetail";
-import "@/components/choir/choir-songs.css";
+import ChoirHeader from "@/components/choir/ChoirHeader";
+import SongList from "@/components/choir/SongList";
+import SongDetail, { type Song } from "@/components/choir/SongDetail";
 
-import "./choir-songs.css";
+import "@/components/choir/choir-songs.css";
 
 type ChoirConfig = {
     choirId: number;
@@ -65,7 +64,6 @@ export function ChoirSongs() {
     const [selectedSong, setSelectedSong] = useState<Song | null>(null);
     const [selectedMode, setSelectedMode] = useState<"lyrics" | "full">("lyrics");
 
-    // Estado desde Supabase
     const [dbSchedule, setDbSchedule] = useState<Schedule | null>(null);
     const [dbChoir, setDbChoir] = useState<any | null>(null);
     const [dbCelebrationName, setDbCelebrationName] = useState<string | null>(null);
@@ -79,7 +77,6 @@ export function ChoirSongs() {
     const places = parishData.places as Place[];
     const schemas = schemasData as Schema[];
 
-    // Fallback local desde parishData
     const localSchedule = useMemo(() => {
         for (const service of services) {
             const found = service.schedules.find(
@@ -90,7 +87,6 @@ export function ChoirSongs() {
         return undefined;
     }, [services, serviceHourId]);
 
-    // 1. Cargar horario, coro y excepciones desde Supabase
     useEffect(() => {
         setDbSchedule(null);
         setDbChoir(null);
@@ -134,7 +130,6 @@ export function ChoirSongs() {
 
     const playlistSlug = effectiveChoir?.slugPlayList;
 
-    // 2. Cargar esquema y cantos de Supabase
     useEffect(() => {
         setDbSongs(null);
         setDbCelebrationName(null);
@@ -162,7 +157,7 @@ export function ChoirSongs() {
     const songs = useMemo<Song[]>(() => {
         if (dbSongs && dbSongs.length > 0) return dbSongs;
         if (!fallbackSchema?.songs) return [];
-        const allSongs = parishData.songs as Song[];
+        const allSongs = parishData.songs as unknown as Song[];
         return fallbackSchema.songs
             .map((schemaSong) =>
                 allSongs.find(
@@ -173,6 +168,16 @@ export function ChoirSongs() {
     }, [dbSongs, fallbackSchema]);
 
     const place = places.find((item) => item.placeId === schedule?.placeId);
+
+    const handleSelectSong = (song: Song, mode: "lyrics" | "full") => {
+        setSelectedSong(song);
+        setSelectedMode(mode);
+    };
+
+    const handleNavigate = (song: Song, mode: "lyrics" | "full") => {
+        setSelectedSong(song);
+        setSelectedMode(mode);
+    };
 
     if (!schedule) {
         return (
@@ -201,13 +206,10 @@ export function ChoirSongs() {
 
                 <div className="choir-songs-content">
                     <SongList
-                        songs={songs}
+                        songs={songs as any}
                         selectedSongId={selectedSong?.id}
                         selectedMode={selectedMode}
-                        onSelectSong={(song, mode) => {
-                            setSelectedSong(song);
-                            setSelectedMode(mode);
-                        }}
+                        onSelectSong={handleSelectSong as any}
                     />
                 </div>
 
@@ -217,10 +219,7 @@ export function ChoirSongs() {
                         songs={songs}
                         mode={selectedMode}
                         onClose={() => setSelectedSong(null)}
-                        onNavigate={(song, mode) => {
-                            setSelectedSong(song);
-                            setSelectedMode(mode);
-                        }}
+                        onNavigate={handleNavigate}
                     />
                 )}
             </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Plus, Music, Edit3, ArrowLeft, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Search, Plus, Music, Edit3, Trash2, ArrowLeft, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { songsService } from "@/services/songs.service";
 import { supabase } from "@/services/supabaseClient";
 import type { Song } from "@/services/models/music.model";
@@ -63,6 +63,12 @@ export function SongsList() {
         } finally {
             setLoading(false);
         }
+    }
+
+    async function handleDeleteSong(id: number, name: string) {
+        if (!window.confirm(`¿Deseas eliminar el canto "${name}" del cancionero?`)) return;
+        await songsService.deleteSong(id);
+        setSongs((prev) => prev.filter((s) => s.id !== id));
     }
 
     const hierarchicalCategoryOptions = useMemo(
@@ -282,13 +288,23 @@ export function SongsList() {
                                     </Link>
 
                                     {isAdmin && (
-                                        <Link
-                                            to={`/admin-songs/edit/${song.id}`}
-                                            className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                                            title="Editar canto"
-                                        >
-                                            <Edit3 size={16} />
-                                        </Link>
+                                        <div className="flex items-center gap-1.5">
+                                            <Link
+                                                to={`/admin-songs/edit/${song.id}`}
+                                                className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                                                title="Editar canto"
+                                            >
+                                                <Edit3 size={16} />
+                                            </Link>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteSong(song.id, song.name)}
+                                                className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                                title="Eliminar canto"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
                             ))}
