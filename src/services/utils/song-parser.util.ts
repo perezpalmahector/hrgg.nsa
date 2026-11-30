@@ -1,4 +1,4 @@
-import { SongSection } from "../models/music.model";
+import type { SongSection } from "../models/music.model";
 
 export function parseRawSongText(rawText: string): {
   suggestedChord: string;
