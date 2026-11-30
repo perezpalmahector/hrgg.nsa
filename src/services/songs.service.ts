@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient"; // <-- Ajusta al nombre de tu archivo actual
+import { supabase } from "./supabaseClient";
 import type { Song } from "./models/music.model";
 
 export const songsService = {
@@ -55,10 +55,11 @@ export const songsService = {
             voices:song_detail_voices (
               id,
               voicePartId:voice_part_id,
+              choirId:choir_id,
               startIndex:start_index,
               endIndex:end_index,
               notes,
-              voicePart:voice_parts ( id, name, colorHex:color_hex, isSoloist:is_soloist )
+              voicePart:voice_parts ( id, name, colorHex:color_hex, isSoloist:is_soloist, choirId:choir_id )
             )
           )
         )
@@ -108,7 +109,9 @@ export const songsService = {
         supabase.from("song_metrics").select("*").order("id"),
         supabase
           .from("voice_parts")
-          .select("id, name, colorHex:color_hex, isSoloist:is_soloist")
+          .select(
+            "id, name, colorHex:color_hex, isSoloist:is_soloist, choirId:choir_id",
+          )
           .order("id"),
         supabase.from("song_masters").select("*").order("canonical_name"),
       ]);

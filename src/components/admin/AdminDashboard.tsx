@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { BookOpen, Music, ListMusic, LogOut, ShieldCheck } from "lucide-react";
 import { supabase } from "@/services/supabaseClient";
+import { JsonMigrationTool } from "./songbook/JsonMigrationTool";
+
 
 type UserRole = "super_admin" | "sacristia" | "coro" | null;
 
@@ -204,6 +206,7 @@ export function AdminDashboard() {
                         )}
                     </div>
                 )}
+                {role === "super_admin" && <JsonMigrationTool />}
             </div>
         </main>
     );

@@ -1,0 +1,51 @@
+import type { Song } from "@/components/choir/SongDetail";
+
+export function mapSupabaseSongToDetailSong(raw: any, choirId?: number): Song {
+  const sortedSections = [...(raw.sections ?? [])].sort(
+    (a, b) => a.section_order - b.section_order,
+  );
+
+  return {
+    id: raw.id,
+    slug: raw.slug,
+    name: raw.name,
+    tonality: raw.chord,
+    capotraste: raw.capo_tasto ?? undefined,
+    authors: raw.authors ?? [],
+    categories: raw.categories ?? [],
+    songlinks: (raw.links ?? [])
+      .sort((a: any, b: any) => a.priority - b.priority)
+      .map((l: any) => ({
+        linkId: l.id,
+        platformName: l.platform_name,
+        linkUrl: l.link_url,
+      })),
+    sections: sortedSections.map((sec: any) => ({
+      id: sec.id,
+      type: sec.type_section_id === 4 ? "chorus" : "verse",
+      order: sec.section_order,
+      number: sec.section_number,
+      lines: [...(sec.details ?? [])]
+        .sort((a: any, b: any) => a.line_order - b.line_order)
+        .map((det: any) => ({
+          id: det.id,
+          type:
+            det.type_detail_id === 1
+              ? "H"
+              : det.type_detail_id === 2
+                ? "M"
+                : "L",
+          order: det.line_order,
+          text: det.song_text,
+          voices: (det.voices ?? [])
+            .filter((v: any) => v.choir_id === null || v.choir_id === choirId)
+            .map((v: any) => ({
+              startIndex: v.start_index,
+              endIndex: v.end_index,
+              voiceName: v.voicePart?.name,
+              colorHex: v.voicePart?.color_hex,
+            })),
+        })),
+    })),
+  };
+}

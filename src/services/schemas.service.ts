@@ -42,6 +42,57 @@ export const schemasService = {
     };
   },
 
+  async getFullSchemaBySlug(slug: string) {
+    const { data, error } = await supabase
+      .from("playlists")
+      .select(
+        `
+        id,
+        slug,
+        name,
+        playlist_songs (
+          position,
+          liturgical_moment,
+          song:songs (
+            id,
+            slug,
+            name,
+            chord,
+            capo_tasto,
+            authors ( name ),
+            categories:song_types ( id, name ),
+            links:song_links ( id, platform_name, link_url, priority ),
+            sections:song_sections (
+              id,
+              type_section_id,
+              section_number,
+              section_order,
+              details:song_details (
+                id,
+                type_detail_id,
+                line_order,
+                song_text,
+                voices:song_detail_voices (
+                  choir_id,
+                  start_index,
+                  end_index,
+                  voicePart:voice_parts ( name, color_hex )
+                )
+              )
+            )
+          )
+        )
+      `,
+      )
+      .eq("slug", slug)
+      .eq("is_active", true)
+      .order("position", { referencedTable: "playlist_songs", ascending: true })
+      .maybeSingle();
+
+    if (error) throw error;
+    return data;
+  },
+
   async saveSchema(
     schemaData: { id?: number; name: string; slug: string },
     items: { songId: number; liturgicalMoment?: string }[],
