@@ -22,7 +22,9 @@ import AdminIntentions from "@/components/admin/intentions/AdminIntentions";
 import { SongFullDetail } from "@/components/admin/songbook/SongFullDetail";
 import { SongForm } from "@/components/admin/songbook/SongForm";
 import { SongsList } from "@/components/admin/songbook/SongsList";
-import { SchemaForm } from "@/components/admin/songbook/SchemaForm";
+import { SchemasList } from "@/components/admin/songbook/SchemasList";
+import { SchedulesManager } from "@/components/admin/songbook/SchedulesManager";
+import { SchemaForm } from "@/components/choir/SchemaForm";
 
 function HomeContent() {
   return (
@@ -97,8 +99,10 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={["super_admin", "coro"]} />}>
             <Route path="/admin-songs/new" element={<SongForm />} />
             <Route path="/admin-songs/edit/:id" element={<SongForm />} />
+            <Route path="/admin-schemas" element={<SchemasList />} />
             <Route path="/admin-schemas/new" element={<SchemaForm />} />
             <Route path="/admin-schemas/edit/:slug" element={<SchemaForm />} />
+            <Route path="/admin-schedules" element={<SchedulesManager />} />
           </Route>
         </Routes>
       </MainLayout>
