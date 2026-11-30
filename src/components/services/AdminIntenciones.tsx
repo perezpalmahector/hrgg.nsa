@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -238,8 +239,8 @@ export default function AdminIntenciones() {
                             type="button"
                             onClick={toggleModoPrueba}
                             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${modoPrueba
-                                    ? "bg-purple-600 text-white hover:bg-purple-700"
-                                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                ? "bg-purple-600 text-white hover:bg-purple-700"
+                                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
                                 }`}
                         >
                             <FlaskConical size={15} />
@@ -250,8 +251,8 @@ export default function AdminIntenciones() {
                             type="button"
                             onClick={toggleRecepcion}
                             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${recepcionAbierta
-                                    ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                                    : "bg-emerald-600 text-white hover:bg-emerald-700"
+                                ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                : "bg-emerald-600 text-white hover:bg-emerald-700"
                                 }`}
                         >
                             {recepcionAbierta ? (
@@ -280,6 +281,19 @@ export default function AdminIntenciones() {
                                 </>
                             )}
                         </button>
+                        <Link
+                            to="/admin-songs/new"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a8c6] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#008da5] sm:text-sm"
+                        >
+                            <Plus size={15} /> Nuevo Canto
+                        </Link>
+
+                        <Link
+                            to="/admin-schemas/new"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:text-sm"
+                        >
+                            <Plus size={15} /> Nuevo Esquema
+                        </Link>
 
                         <button
                             type="button"
