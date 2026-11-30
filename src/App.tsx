@@ -21,9 +21,11 @@ import Places from "@/components/places/Places";
 import Contact from "@/components/contact/Contact";
 import Prayers from "@/components/prayers/Prayers";
 import { ProtectedRoute } from "@/components/protected-route/ProtectedRoute";
-import { SongFullDetail } from "@/components/choir/SongFullDetail";
-import { SongForm } from "@/components/choir/SongForm";
+import { SongFullDetail } from "@/components/choir/songbook/SongFullDetail";
+import { SongForm } from "@/components/choir/songbook/SongForm";
 import { SchemaForm } from "@/components/choir/SchemaForm";
+import { SongsList } from "@/components/choir/songbook/SongsList";
+
 
 
 // ============================================================
@@ -340,6 +342,11 @@ function App() {
               element={<SchemaForm />}
             />
           </Route>
+          <Route
+            path="/songs"
+            element={<SongsList />}
+          />
+
 
         </Routes>
       </MainLayout>

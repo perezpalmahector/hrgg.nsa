@@ -282,10 +282,10 @@ export default function AdminIntenciones() {
                             )}
                         </button>
                         <Link
-                            to="/admin-songs/new"
+                            to="/songs"
                             className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a8c6] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#008da5] sm:text-sm"
                         >
-                            <Plus size={15} /> Nuevo Canto
+                            Cancionero
                         </Link>
 
                         <Link
