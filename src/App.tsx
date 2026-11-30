@@ -24,7 +24,8 @@ import { SongForm } from "@/components/admin/songbook/SongForm";
 import { SongsList } from "@/components/admin/songbook/SongsList";
 import { SchemasList } from "@/components/admin/songbook/SchemasList";
 import { SchedulesManager } from "@/components/admin/songbook/SchedulesManager";
-import { SchemaForm } from "@/components/choir/SchemaForm";
+import { SchemaForm } from "@/components/admin/songbook/SchemaForm";
+
 
 function HomeContent() {
   return (
