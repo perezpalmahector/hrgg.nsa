@@ -5,20 +5,41 @@ import { songsService } from "@/services/songs.service";
 import { supabase } from "@/services/supabaseClient";
 import type { Song } from "@/services/models/music.model";
 
+interface CategoryItem {
+    id: number;
+    name: string;
+    parentTypeId?: number | null;
+    levelNumber?: number;
+}
+
 const PAGE_SIZE = 12;
 
 function normalizeText(str: string) {
-    return str
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
+    return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function buildCategoryTreeOptions(allTypes: CategoryItem[]) {
+    const result: { id: number; label: string }[] = [];
+    const visit = (parentId: number | null, depth: number) => {
+        const children = allTypes
+            .filter((t) => (t.parentTypeId ?? null) === parentId)
+            .sort((a, b) => a.id - b.id);
+        for (const child of children) {
+            const prefix = depth > 0 ? `${"— ".repeat(depth)}` : "";
+            result.push({ id: child.id, label: `${prefix}${child.name}` });
+            visit(child.id, depth + 1);
+        }
+    };
+    visit(null, 0);
+    return result;
 }
 
 export function SongsList() {
     const [songs, setSongs] = useState<Song[]>([]);
+    const [allCategories, setAllCategories] = useState<CategoryItem[]>([]);
     const [search, setSearch] = useState("");
     const [selectedChord, setSelectedChord] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("");
+    const [selectedCategoryId, setSelectedCategoryId] = useState<number | "">("");
     const [selectedAuthor, setSelectedAuthor] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -27,38 +48,39 @@ export function SongsList() {
 
     useEffect(() => {
         supabase.auth.getSession().then(({ data }) => setIsAdmin(!!data.session));
-        loadSongs();
+        loadInitialData();
     }, []);
 
-    async function loadSongs() {
+    async function loadInitialData() {
         setLoading(true);
         try {
-            const data = await songsService.getSongs();
-            setSongs(data);
+            const [songsData, catalogs] = await Promise.all([
+                songsService.getSongs(),
+                songsService.getCatalogs(),
+            ]);
+            setSongs(songsData);
+            setAllCategories(catalogs.categories ?? []);
         } finally {
             setLoading(false);
         }
     }
 
-    // Opciones dinámicas para los filtros
+    const hierarchicalCategoryOptions = useMemo(
+        () => buildCategoryTreeOptions(allCategories),
+        [allCategories]
+    );
+
     const uniqueChords = useMemo(
         () => Array.from(new Set(songs.map((s) => s.chord).filter(Boolean))).sort(),
         [songs]
     );
 
-    const uniqueCategories = useMemo(() => {
-        const names = new Set<string>();
-        songs.forEach((s) => s.categories?.forEach((c) => names.add(c.name)));
-        return Array.from(names).sort();
-    }, [songs]);
-
     const uniqueAuthors = useMemo(() => {
         const names = new Set<string>();
         songs.forEach((s) => s.authors?.forEach((a) => names.add(a.name)));
-        return Array.from(names).sort();
+        return Array.from(names).sort((a, b) => a.localeCompare(b, "es"));
     }, [songs]);
 
-    // Filtrado combinado
     const filteredSongs = useMemo(() => {
         const term = normalizeText(search.trim());
         return songs.filter((song) => {
@@ -71,8 +93,8 @@ export function SongsList() {
                 !selectedChord || song.chord.toLowerCase() === selectedChord.toLowerCase();
 
             const matchesCategory =
-                !selectedCategory ||
-                song.categories?.some((c) => c.name === selectedCategory);
+                selectedCategoryId === "" ||
+                song.categories?.some((c) => c.id === Number(selectedCategoryId));
 
             const matchesAuthor =
                 !selectedAuthor ||
@@ -80,12 +102,11 @@ export function SongsList() {
 
             return matchesText && matchesChord && matchesCategory && matchesAuthor;
         });
-    }, [songs, search, selectedChord, selectedCategory, selectedAuthor]);
+    }, [songs, search, selectedChord, selectedCategoryId, selectedAuthor]);
 
-    // Reiniciar a página 1 cuando cambia algún filtro
     useEffect(() => {
         setCurrentPage(1);
-    }, [search, selectedChord, selectedCategory, selectedAuthor]);
+    }, [search, selectedChord, selectedCategoryId, selectedAuthor]);
 
     const totalPages = Math.max(1, Math.ceil(filteredSongs.length / PAGE_SIZE));
     const paginatedSongs = useMemo(() => {
@@ -93,25 +114,24 @@ export function SongsList() {
         return filteredSongs.slice(start, start + PAGE_SIZE);
     }, [filteredSongs, currentPage]);
 
-    const hasActiveFilters = Boolean(search || selectedChord || selectedCategory || selectedAuthor);
+    const hasActiveFilters = Boolean(search || selectedChord || selectedCategoryId !== "" || selectedAuthor);
 
     const clearFilters = () => {
         setSearch("");
         setSelectedChord("");
-        setSelectedCategory("");
+        setSelectedCategoryId("");
         setSelectedAuthor("");
     };
     return (
         <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
             <div className="mx-auto max-w-4xl px-4 sm:px-6">
-                {/* Cabecera */}
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#00a8c6]">
                             Ministerio de Música
                         </p>
                         <h1 className="text-2xl font-bold text-slate-900">
-                            Cancionero Parroquial ({filteredSongs.length})
+                            Cancionero Parroquial
                         </h1>
                     </div>
 
@@ -136,7 +156,7 @@ export function SongsList() {
                 </div>
 
                 {/* Barra de Búsqueda y Filtros */}
-                <div className="mb-6 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                <div className="mb-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                     <div className="relative">
                         <Search
                             size={16}
@@ -153,14 +173,14 @@ export function SongsList() {
 
                     <div className="grid gap-2.5 sm:grid-cols-3">
                         <select
-                            value={selectedCategory}
-                            onChange={(e) => setSelectedCategory(e.target.value)}
+                            value={selectedCategoryId}
+                            onChange={(e) => setSelectedCategoryId(e.target.value ? Number(e.target.value) : "")}
                             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-[#00a8c6] focus:bg-white focus:outline-none sm:text-sm"
                         >
-                            <option value="">Todos los tipos / momentos</option>
-                            {uniqueCategories.map((cat) => (
-                                <option key={cat} value={cat}>
-                                    {cat}
+                            <option value="">Todos los tipos (Jerarquía)</option>
+                            {hierarchicalCategoryOptions.map((opt) => (
+                                <option key={opt.id} value={opt.id}>
+                                    {opt.label}
                                 </option>
                             ))}
                         </select>
@@ -191,17 +211,25 @@ export function SongsList() {
                             ))}
                         </select>
                     </div>
+                </div>
+
+                {/* Contador de resultados encontrados */}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-500">
+                    <span>
+                        {loading
+                            ? "Buscando cantos..."
+                            : `${filteredSongs.length} ${filteredSongs.length === 1 ? "canto encontrado" : "cantos encontrados"}${filteredSongs.length !== songs.length ? ` (de ${songs.length} en total)` : ""
+                            }`}
+                    </span>
 
                     {hasActiveFilters && (
-                        <div className="flex justify-end">
-                            <button
-                                type="button"
-                                onClick={clearFilters}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-[#00a8c6]"
-                            >
-                                <X size={13} /> Limpiar filtros
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#008da5] hover:underline"
+                        >
+                            <X size={13} /> Limpiar filtros
+                        </button>
                     )}
                 </div>
 
@@ -266,7 +294,6 @@ export function SongsList() {
                             ))}
                         </div>
 
-                        {/* Controles de Paginación */}
                         {totalPages > 1 && (
                             <div className="mt-6 flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-xs sm:text-sm">
                                 <button
