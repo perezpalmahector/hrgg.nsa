@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { parishData } from "@/services/parishData";
 import schemasData from "@/data/schemas.json";
 import { schemasService } from "@/services/schemas.service";
+import { schedulesService } from "@/services/schedules.service";
 import { mapSupabaseSongToDetailSong } from "@/services/utils/song-mapper.util";
 
-import ChoirHeader from "./ChoirHeader";
-import SongList from "./SongList";
-import SongDetail, { type Song } from "./SongDetail";
+import ChoirHeader from "@/components/choir/ChoirHeader";
+import SongList from "@/components/choir/SongList";
+import SongDetail, { type Song } from "@/components/choir/SongDetail";
 
-import "./choir-songs.css";
+import "@/components/choir/choir-songs.css";
 
 type ChoirConfig = {
     choirId: number;
@@ -62,6 +63,9 @@ export function ChoirSongs() {
 
     const [selectedSong, setSelectedSong] = useState<Song | null>(null);
     const [selectedMode, setSelectedMode] = useState<"lyrics" | "full">("lyrics");
+
+    const [dbSchedule, setDbSchedule] = useState<Schedule | null>(null);
+    const [dbChoir, setDbChoir] = useState<any | null>(null);
     const [dbCelebrationName, setDbCelebrationName] = useState<string | null>(null);
     const [dbSongs, setDbSongs] = useState<Song[] | null>(null);
 
@@ -73,21 +77,71 @@ export function ChoirSongs() {
     const places = parishData.places as Place[];
     const schemas = schemasData as Schema[];
 
-    const serviceData = useMemo(() => {
+    const localSchedule = useMemo(() => {
         for (const service of services) {
-            const schedule = service.schedules.find(
+            const found = service.schedules.find(
                 (item) => item.serviceHourId === serviceHourId
             );
-            if (schedule) return { service, schedule };
+            if (found) return found;
         }
-        return null;
+        return undefined;
     }, [services, serviceHourId]);
 
-    const schedule = serviceData?.schedule;
+    useEffect(() => {
+        setDbSchedule(null);
+        setDbChoir(null);
+        if (!serviceHourId) return;
+
+        Promise.all([
+            schedulesService.getScheduleById(serviceHourId),
+            schedulesService.getChoirs(),
+        ])
+            .then(([row, allChoirs]: [any, any[]]) => {
+                if (!row) return;
+                const today = new Date().toISOString().slice(0, 10);
+                const exc = (row.exceptions ?? []).find(
+                    (ex: any) => today >= ex.validFrom && today <= ex.validTo
+                );
+                const effectiveId = exc?.choirId ?? row.choirId;
+
+                setDbSchedule({
+                    serviceHourId: row.id,
+                    placeId: row.placeId,
+                    dayName: row.dayName,
+                    startHour: row.startHour,
+                    endHour: row.endHour ?? undefined,
+                    choir:
+                        row.choirId || row.playlistSlug
+                            ? {
+                                choirId: row.choirId ?? 0,
+                                slugPlayList: row.playlistSlug ?? undefined,
+                                exceptions: (row.exceptions ?? []).map((ex: any) => ({
+                                    validFrom: ex.validFrom,
+                                    validTo: ex.validTo,
+                                    choirId: ex.choirId ?? row.choirId ?? 0,
+                                    slugPlayList: ex.playlistSlug,
+                                })),
+                            }
+                            : undefined,
+                });
+
+                const matchedChoir =
+                    row.choir?.choirId === effectiveId
+                        ? row.choir
+                        : allChoirs.find((c) => c.choirId === effectiveId);
+
+                if (matchedChoir) setDbChoir(matchedChoir);
+            })
+            .catch(() => { });
+    }, [serviceHourId]);
+    const schedule = dbSchedule ?? localSchedule;
     const effectiveChoir = getEffectiveChoirConfig(schedule?.choir);
-    const choir = parishData.choirs.find(
-        (item) => item.choirId === effectiveChoir?.choirId
-    );
+
+    const choir =
+        dbChoir && dbChoir.choirId === effectiveChoir?.choirId
+            ? dbChoir
+            : parishData.choirs.find((item) => item.choirId === effectiveChoir?.choirId);
+
     const playlistSlug = effectiveChoir?.slugPlayList;
 
     useEffect(() => {
@@ -98,16 +152,35 @@ export function ChoirSongs() {
         schemasService
             .getFullSchemaBySlug(playlistSlug)
             .then((res) => {
-                if (res && res.playlist_songs?.length) {
+                if (res) {
                     setDbCelebrationName(res.name);
-                    const mapped = res.playlist_songs
+                    const mapped = (res.playlist_songs ?? [])
                         .map((ps: any) => ps.song)
                         .filter(Boolean)
                         .map((s: any) => mapSupabaseSongToDetailSong(s, choir?.choirId));
                     setDbSongs(mapped);
                 }
             })
-            .catch(() => { });
+            .catch(async () => {
+                const basic = await schemasService.getSchemaBySlug(playlistSlug).catch(() => null);
+                if (basic) {
+                    setDbCelebrationName(basic.name);
+                    setDbSongs(
+                        basic.items
+                            .map((it: any) => it.song)
+                            .filter(Boolean)
+                            .map((s: any) => ({
+                                id: s.id,
+                                slug: s.slug,
+                                name: s.name,
+                                chord: s.chord,
+                                tonality: s.chord,
+                                authors: s.authors ?? [],
+                                sections: [],
+                            }))
+                    );
+                }
+            });
     }, [playlistSlug, choir?.choirId]);
 
     const fallbackSchema = schemas.find(
@@ -117,7 +190,7 @@ export function ChoirSongs() {
     const songs = useMemo<Song[]>(() => {
         if (dbSongs && dbSongs.length > 0) return dbSongs;
         if (!fallbackSchema?.songs) return [];
-        const allSongs = parishData.songs as Song[];
+        const allSongs = parishData.songs as unknown as Song[];
         return fallbackSchema.songs
             .map((schemaSong) =>
                 allSongs.find(
@@ -166,10 +239,10 @@ export function ChoirSongs() {
 
                 <div className="choir-songs-content">
                     <SongList
-                        songs={songs}
+                        songs={songs as any}
                         selectedSongId={selectedSong?.id}
                         selectedMode={selectedMode}
-                        onSelectSong={handleSelectSong}
+                        onSelectSong={handleSelectSong as any}
                     />
                 </div>
 

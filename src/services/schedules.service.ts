@@ -63,13 +63,6 @@ export const schedulesService = {
         endHour:end_hour,
         choirId:pastoral_group_id,
         playlistSlug:playlist_slug,
-        choir:pastoral_groups (
-          choirId:id,
-          choirName:name,
-          choirImage:image,
-          choirDescription:description,
-          choirPlaylist:youtube_playlist
-        ),
         exceptions:schedule_exceptions (
           id,
           validFrom:valid_from,
@@ -81,8 +74,29 @@ export const schedulesService = {
       )
       .eq("id", scheduleId)
       .maybeSingle();
+
     if (error) throw error;
-    return data;
+    if (!data) return null;
+
+    let choir = null;
+    if (data.choirId) {
+      const { data: choirData } = await supabase
+        .from("pastoral_groups")
+        .select(
+          `
+          choirId:id,
+          choirName:name,
+          choirImage:image,
+          choirDescription:description,
+          choirPlaylist:youtube_playlist
+        `,
+        )
+        .eq("id", data.choirId)
+        .maybeSingle();
+      choir = choirData ?? null;
+    }
+
+    return { ...data, choir };
   },
 
   async updateScheduleAssignment(
