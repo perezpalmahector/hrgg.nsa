@@ -180,6 +180,7 @@
   color: #26373d;
   font-size: 1.05rem;
 }
+
 /* =========================
    LISTA
 ========================= */
@@ -350,10 +351,6 @@
   margin: 0 0 0.5rem;
   color: #26373d;
 }
-
-/* =========================
-   MODAL (AMPLIADO EN TABLET Y LAPTOP)
-========================= */
 
 /* =========================
    MODAL (GRANDE EN TABLET Y LAPTOP)
@@ -555,20 +552,17 @@
 .choir-song-scroll-play {
   padding: 0 0.7rem;
 }
-
 .choir-song-scroll-button:hover,
 .choir-song-scroll-play:hover {
   border-color: rgba(0, 168, 198, 0.35);
   background: #eafaff;
   color: #008da9;
 }
-
 .choir-song-scroll-play.is-running {
   background: #00a8c6;
   border-color: #00a8c6;
   color: #ffffff;
 }
-
 .choir-song-speed {
   display: flex;
   min-width: 190px;
@@ -576,19 +570,16 @@
   gap: 0.45rem;
   color: #71838a;
 }
-
 .choir-song-speed input {
   width: 85px;
   accent-color: #00a8c6;
   cursor: pointer;
 }
-
 .choir-song-speed span {
   min-width: 76px;
   font-size: 0.72rem;
   white-space: nowrap;
 }
-
 /* =========================
    CONTENIDO DEL CANTO
 ========================= */
@@ -727,6 +718,41 @@
   margin: 0;
 }
 
+/* =========================
+   2 COLUMNAS EN TABLET Y LAPTOP
+========================= */
+
+@media (min-width: 768px) {
+  .choir-song-content {
+    display: block;
+    column-count: 2;
+    column-gap: 2.25rem;
+    column-rule: 1px solid #edf2f3;
+  }
+
+  .choir-song-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 1.35rem;
+  }
+
+  .choir-song-lines {
+    overflow-x: hidden;
+  }
+
+  .choir-song-line,
+  .choir-song-line-h,
+  .choir-song-line-m,
+  .choir-song-line-a,
+  .choir-song-line-l {
+    min-width: 0;
+    width: 100%;
+    font-size: clamp(0.88rem, 1.35vw, 1.12rem);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
 .choir-song-section-title {
   margin-bottom: 0.7rem;
   padding-bottom: 0.45rem;
@@ -745,33 +771,18 @@
   gap: 0.04rem;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
   padding: 0.15rem 0;
 }
 
-/* Misma fuente monoespaciada y mismo ancho por carácter en Tablet y Laptop */
+/* Misma fuente monoespaciada y mismo ancho por carácter */
 .choir-song-line,
 .choir-song-line-h,
 .choir-song-line-m,
 .choir-song-line-a,
 .choir-song-line-l {
-  min-width: max-content;
   font-family: "Courier New", Courier, monospace;
-  font-size: 1.15rem;
   line-height: 1.25;
   letter-spacing: 0;
-  white-space: pre;
-}
-
-@media (min-width: 1024px) {
-  .choir-song-line,
-  .choir-song-line-h,
-  .choir-song-line-m,
-  .choir-song-line-a,
-  .choir-song-line-l {
-    font-size: 1.25rem;
-    line-height: 1.28;
-  }
 }
 
 .choir-song-line-h {
@@ -908,7 +919,7 @@
     word-break: break-word;
   }
 
-  /* Melodía (M): más pequeña en celular para que quepa en una sola línea */
+  /* Melodía (M): más pequeña en celular para caber en una sola línea */
   .choir-song-line-m {
     min-width: 0;
     width: 100%;
@@ -929,7 +940,7 @@
     word-break: break-word;
   }
 
-  /* Etiquetas de voces en celular pasan a una línea debajo de la letra para no romper alineación */
+  /* Etiquetas de voces en celular pasan a una línea debajo de la letra */
   .choir-voice-segment {
     display: inline-flex;
     flex-direction: column-reverse;
