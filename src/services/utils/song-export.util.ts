@@ -23,8 +23,8 @@ export interface ExportSchemaSongItem {
 
 /**
  * Genera y descarga un archivo .docx nativo real en tamaño Carta horizontal,
- * márgenes espejo para doble cara, encabezado compacto repetido en cada hoja
- * y 3 columnas reales siguiendo el orden estricto del esquema.
+ * encabezado compacto repetido en cada hoja y 3 columnas reales siguiendo el
+ * orden del esquema, ajustando el tamaño de letra si el canto tiene líneas largas.
  */
 export async function downloadSchemaWordDoc(params: {
   schemaName: string;
@@ -112,6 +112,18 @@ export async function downloadSchemaWordDoc(params: {
       );
     }
 
+    const allSongLines = (song.sections ?? []).flatMap((s) =>
+      (s.lines ?? []).filter((l) =>
+        ["H", "M", "L"].includes(l.type.toUpperCase()),
+      ),
+    );
+    const maxLineLen = allSongLines.reduce(
+      (max, l) => Math.max(max, (l.text ?? "").length),
+      0,
+    );
+    const scaleFactor = maxLineLen > 44 ? Math.max(0.68, 44 / maxLineLen) : 1;
+    const lineHeightTwips = Math.round(220 * scaleFactor);
+
     (song.sections ?? []).forEach((sec) => {
       const validLines = (sec.lines ?? []).filter((l) =>
         ["H", "M", "L"].includes(l.type.toUpperCase()),
@@ -122,15 +134,16 @@ export async function downloadSchemaWordDoc(params: {
         const isLastInSection = lineIdx === validLines.length - 1;
 
         const color = t === "H" ? "8C6D23" : t === "M" ? "64748B" : "0F172A";
-        const size = t === "H" ? 15 : t === "M" ? 14 : 16;
+        const baseSize = t === "H" ? 15 : t === "M" ? 14 : 16;
+        const size = Math.max(10, Math.round(baseSize * scaleFactor));
 
         children.push(
           new Paragraph({
             keepNext: !isLastInSection,
             spacing: {
               before: 0,
-              after: isLastInSection ? 90 : 0,
-              line: 220,
+              after: isLastInSection ? Math.round(90 * scaleFactor) : 0,
+              line: lineHeightTwips,
             },
             children: [
               new TextRun({
@@ -269,8 +282,9 @@ export async function downloadSchemaWordDoc(params: {
   URL.revokeObjectURL(url);
 }
 /**
- * Genera y descarga directamente un archivo PDF (.pdf) tamaño Carta
- * con diseño limpio en 2 columnas, encabezado de la parroquia y coro.
+ * Genera y descarga directamente un archivo PDF (.pdf) tamaño Carta horizontal
+ * con diseño limpio en 2 columnas, encabezado de la parroquia y coro,
+ * ajustando el tamaño de letra si el canto tiene líneas largas.
  */
 export function printSingleSongPdf(params: {
   song: Song;
@@ -279,7 +293,7 @@ export function printSingleSongPdf(params: {
 }) {
   const { song, choirName, moment } = params;
   const pdfDoc = new jsPDF({
-    orientation: "portrait",
+    orientation: "landscape",
     unit: "pt",
     format: "letter",
   });
@@ -287,9 +301,9 @@ export function printSingleSongPdf(params: {
   const pageWidth = pdfDoc.internal.pageSize.getWidth();
   const pageHeight = pdfDoc.internal.pageSize.getHeight();
   const marginX = 34;
-  const marginTop = 34;
-  const marginBottom = 34;
-  const colGap = 20;
+  const marginTop = 30;
+  const marginBottom = 30;
+  const colGap = 24;
   const colWidth = (pageWidth - marginX * 2 - colGap) / 2;
 
   const drawHeader = () => {
@@ -321,7 +335,7 @@ export function printSingleSongPdf(params: {
 
   drawHeader();
 
-  let cursorY = marginTop + 20;
+  let cursorY = marginTop + 18;
 
   const authors = song.authors?.map((a) => a.name).join(", ");
   const metaParts: string[] = [];
@@ -330,7 +344,7 @@ export function printSingleSongPdf(params: {
     metaParts.push(`Capo: Traste ${song.capotraste}`);
   if (authors) metaParts.push(`Autor: ${authors}`);
 
-  const boxHeight = (moment ? 12 : 0) + 18 + (metaParts.length ? 14 : 0) + 12;
+  const boxHeight = (moment ? 12 : 0) + 18 + (metaParts.length ? 14 : 0) + 10;
   pdfDoc.setFillColor(248, 250, 252);
   pdfDoc.setDrawColor(226, 232, 240);
   pdfDoc.roundedRect(
@@ -346,29 +360,29 @@ export function printSingleSongPdf(params: {
   pdfDoc.setFillColor(0, 168, 198);
   pdfDoc.rect(marginX, cursorY, 3.5, boxHeight, "F");
 
-  let innerY = cursorY + 13;
+  let innerY = cursorY + 12;
   if (moment) {
     pdfDoc.setFont("helvetica", "bold");
     pdfDoc.setFontSize(7.5);
     pdfDoc.setTextColor(0, 141, 165);
     pdfDoc.text(moment.toUpperCase(), marginX + 12, innerY);
-    innerY += 13;
+    innerY += 12;
   }
 
   pdfDoc.setFont("helvetica", "bold");
-  pdfDoc.setFontSize(14);
+  pdfDoc.setFontSize(13.5);
   pdfDoc.setTextColor(15, 23, 42);
   pdfDoc.text(song.name, marginX + 12, innerY);
 
   if (metaParts.length > 0) {
-    innerY += 14;
+    innerY += 13;
     pdfDoc.setFont("helvetica", "normal");
     pdfDoc.setFontSize(8.5);
     pdfDoc.setTextColor(71, 85, 105);
     pdfDoc.text(metaParts.join("   ·   "), marginX + 12, innerY);
   }
 
-  cursorY += boxHeight + 16;
+  cursorY += boxHeight + 14;
 
   let colIndex = 0;
   let colStartY = cursorY;
@@ -381,13 +395,26 @@ export function printSingleSongPdf(params: {
     pdfDoc.line(midX, fromY, midX, toY);
   };
 
+  const allPdfLines = (song.sections ?? []).flatMap((s) =>
+    (s.lines ?? []).filter((l) =>
+      ["H", "M", "L"].includes(l.type.toUpperCase()),
+    ),
+  );
+  const maxPdfLineLen = allPdfLines.reduce(
+    (max, l) => Math.max(max, (l.text ?? "").length),
+    0,
+  );
+  // En 2 columnas Carta horizontal caben ~68 chars a 8.6pt; escala si excede
+  const pdfScale = maxPdfLineLen > 68 ? Math.max(0.68, 68 / maxPdfLineLen) : 1;
+  const pdfLineStep = 10.2 * pdfScale;
+
   for (const sec of song.sections ?? []) {
     const validLines = (sec.lines ?? []).filter((l) =>
       ["H", "M", "L"].includes(l.type.toUpperCase()),
     );
     if (validLines.length === 0) continue;
 
-    const sectionHeight = validLines.length * 10.5 + 8;
+    const sectionHeight = validLines.length * (pdfLineStep + 0.3) + 8;
 
     if (y + sectionHeight > pageHeight - marginBottom) {
       if (colIndex === 0) {
@@ -398,7 +425,7 @@ export function printSingleSongPdf(params: {
         pdfDoc.addPage();
         drawHeader();
         colIndex = 0;
-        colStartY = marginTop + 20;
+        colStartY = marginTop + 18;
         y = colStartY;
       }
     }
@@ -409,23 +436,23 @@ export function printSingleSongPdf(params: {
       const t = line.type.toUpperCase();
       if (t === "H") {
         pdfDoc.setFont("courier", "bold");
-        pdfDoc.setFontSize(8.2);
+        pdfDoc.setFontSize(8.2 * pdfScale);
         pdfDoc.setTextColor(140, 109, 35);
       } else if (t === "M") {
         pdfDoc.setFont("courier", "normal");
-        pdfDoc.setFontSize(7.6);
+        pdfDoc.setFontSize(7.6 * pdfScale);
         pdfDoc.setTextColor(100, 116, 139);
       } else {
         pdfDoc.setFont("courier", "normal");
-        pdfDoc.setFontSize(8.6);
+        pdfDoc.setFontSize(8.6 * pdfScale);
         pdfDoc.setTextColor(15, 23, 42);
       }
 
       pdfDoc.text(line.text || " ", colX, y);
-      y += 10.2;
+      y += pdfLineStep;
     }
 
-    y += 7;
+    y += 7 * pdfScale;
   }
 
   if (colIndex === 1) {
