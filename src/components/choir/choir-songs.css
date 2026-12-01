@@ -892,21 +892,19 @@
 
   .choir-song-lines {
     gap: 0.02rem;
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
-  /* En celular: una sola línea compacta con mismo ancho por carácter para H, M, A y L */
+  /* Solo en celular: letra más grande y legible manteniendo alineación H, M, A y L */
   .choir-song-line,
   .choir-song-line-h,
   .choir-song-line-m,
   .choir-song-line-a,
   .choir-song-line-l {
-    min-width: 0;
-    width: 100%;
-    font-size: clamp(0.6rem, 2.45vw, 0.85rem);
-    line-height: 1.22;
+    min-width: max-content;
+    font-size: clamp(0.84rem, 3.6vw, 1.02rem);
+    line-height: 1.26;
     white-space: pre;
-    overflow: hidden;
   }
 
   /* Etiquetas de voces en celular pasan a una línea debajo de la letra para no romper alineación */
