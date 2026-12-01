@@ -123,8 +123,10 @@ const SHARED_PRINT_STYLES = `
     color: #475569;
   }
   .song-columns {
-    column-count: 2;
-    column-gap: 24px;
+    column-count: 3;
+    -moz-column-count: 3;
+    -webkit-column-count: 3;
+    column-gap: 18px;
     column-rule: 1px solid #e2e8f0;
   }
   .section-block {
