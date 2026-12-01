@@ -355,6 +355,10 @@
    MODAL (AMPLIADO EN TABLET Y LAPTOP)
 ========================= */
 
+/* =========================
+   MODAL (GRANDE EN TABLET Y LAPTOP)
+========================= */
+
 .choir-song-detail-overlay {
   position: fixed;
   z-index: 1000;
@@ -362,14 +366,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.75rem;
   background: rgba(19, 37, 43, 0.62);
   backdrop-filter: blur(5px);
 }
 
 .choir-song-detail {
   display: flex;
-  width: min(96vw, 1500px);
+  width: 96vw;
+  max-width: 1650px;
   height: 95vh;
   max-height: 95vh;
   flex-direction: column;
@@ -583,6 +588,7 @@
   font-size: 0.72rem;
   white-space: nowrap;
 }
+
 /* =========================
    CONTENIDO DEL CANTO
 ========================= */
@@ -591,7 +597,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: 1.25rem 1.75rem 2.25rem;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
 }
@@ -634,7 +640,7 @@
 .choir-song-transpose {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   margin-top: 0.25rem;
 }
 
@@ -642,14 +648,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 34px;
-  padding: 0 0.6rem;
+  min-width: 42px;
+  height: 36px;
+  padding: 0 0.65rem;
   border: 1px solid #cfe0e4;
   border-radius: 9px;
   background: #ffffff;
   color: #26373d;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   transition:
@@ -665,7 +671,7 @@
 }
 
 .choir-song-transpose button:nth-child(2) {
-  min-width: 42px;
+  min-width: 44px;
   background: #f2fafc;
   color: #008da9;
 }
@@ -714,7 +720,7 @@
 .choir-song-content {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.35rem;
 }
 
 .choir-song-section {
@@ -732,31 +738,29 @@
   text-transform: uppercase;
 }
 
+/* Espacio compacto entre armonía, melodía y lírica */
 .choir-song-lines {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.04rem;
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
-  padding: 0.2rem 0;
+  overflow-x: auto;
+  padding: 0.15rem 0;
 }
 
-/* Misma fuente monoespaciada y mismo ancho por carácter para H, M, A y L */
+/* Misma fuente monoespaciada y mismo ancho por carácter en Tablet y Laptop */
 .choir-song-line,
 .choir-song-line-h,
 .choir-song-line-m,
 .choir-song-line-a,
 .choir-song-line-l {
-  width: 100%;
-  max-width: 100%;
+  min-width: max-content;
   font-family: "Courier New", Courier, monospace;
-  font-size: 1.12rem;
-  line-height: 1.55;
+  font-size: 1.15rem;
+  line-height: 1.25;
   letter-spacing: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  white-space: pre;
 }
 
 @media (min-width: 1024px) {
@@ -765,7 +769,8 @@
   .choir-song-line-m,
   .choir-song-line-a,
   .choir-song-line-l {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
+    line-height: 1.28;
   }
 }
 
@@ -849,13 +854,14 @@
 
   .choir-song-detail {
     width: 100%;
+    max-width: 100%;
     max-height: 100vh;
     height: 100vh;
     border-radius: 0;
   }
 
   .choir-song-detail-header {
-    padding: 0.85rem;
+    padding: 0.75rem 0.85rem;
   }
 
   .choir-song-detail-heading h2 {
@@ -863,7 +869,7 @@
   }
 
   .choir-song-navigation {
-    padding: 0.55rem 0.75rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .choir-song-navigation-button span {
@@ -881,17 +887,44 @@
   }
 
   .choir-song-detail-body {
-    padding: 0.85rem 0.85rem 2rem;
+    padding: 0.75rem 0.65rem 2rem;
   }
 
-  /* Mismo tamaño monoespaciado en celular para mantener alineación H / M / L sin scroll horizontal */
+  .choir-song-lines {
+    gap: 0.02rem;
+    overflow-x: hidden;
+  }
+
+  /* En celular: una sola línea compacta con mismo ancho por carácter para H, M, A y L */
   .choir-song-line,
   .choir-song-line-h,
   .choir-song-line-m,
   .choir-song-line-a,
   .choir-song-line-l {
-    font-size: clamp(0.68rem, 3.1vw, 0.84rem);
-    line-height: 1.45;
+    min-width: 0;
+    width: 100%;
+    font-size: clamp(0.6rem, 2.45vw, 0.85rem);
+    line-height: 1.22;
+    white-space: pre;
+    overflow: hidden;
+  }
+
+  /* Etiquetas de voces en celular pasan a una línea debajo de la letra para no romper alineación */
+  .choir-voice-segment {
+    display: inline-flex;
+    flex-direction: column-reverse;
+    vertical-align: top;
+    margin-bottom: 2px;
+  }
+
+  .choir-voice-badge {
+    display: block;
+    position: static;
+    font-size: 0.65rem !important;
+    line-height: 1.1;
+    margin-top: 1px;
+    margin-right: 0 !important;
+    white-space: nowrap;
   }
 
   .choir-song-speed {

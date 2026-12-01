@@ -238,16 +238,20 @@ export function SongDetail({
                 parts.push(
                     <span
                         key={`v-${i}`}
+                        className="choir-voice-segment"
                         style={{
                             backgroundColor: `${color}22`,
                             borderBottom: `2px solid ${color}`,
                             borderRadius: "4px",
-                            padding: "0 3px",
+                            padding: "0 2px",
                             fontWeight: 600,
                         }}
                     >
                         {names && (
-                            <sup style={{ color, fontSize: "0.65em", fontWeight: 700, marginRight: "2px" }}>
+                            <sup
+                                className="choir-voice-badge"
+                                style={{ color, fontSize: "0.72em", fontWeight: 700, marginRight: "2px" }}
+                            >
                                 [{names}]
                             </sup>
                         )}
@@ -376,13 +380,6 @@ export function SongDetail({
                                         <span>Tonalidad</span>
                                         <strong>{displayedTonality}</strong>
                                         <div className="choir-song-transpose">
-                                            <button
-                                                type="button"
-                                                onClick={() => setTranspose((v) => v - 1)}
-                                                title="Bajar medio tono"
-                                            >
-                                                -½
-                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setTranspose((v) => v - 1)}
