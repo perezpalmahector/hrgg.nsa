@@ -73,6 +73,7 @@ type SongDetailProps = {
     onClose: () => void;
     onNavigate?: (song: Song, mode: "lyrics" | "full") => void;
 };
+
 export function SongDetail({
     song,
     songs = [],
@@ -148,6 +149,7 @@ export function SongDetail({
             document.body.style.overflow = "";
         };
     }, []);
+
     useEffect(() => {
         setIsAutoScrolling(false);
         lastTimeRef.current = null;
@@ -199,7 +201,6 @@ export function SongDetail({
         selectedArrangementId !== "all"
             ? song.arrangements?.find((a) => a.id === selectedArrangementId)?.name
             : null;
-
     const renderLyricsWithVoices = (text: string, voices?: SongLineVoice[]) => {
         const visibleVoices = (voices ?? []).filter(
             (v) =>
@@ -257,6 +258,7 @@ export function SongDetail({
         }
         return parts;
     };
+
     return (
         <div
             className="choir-song-detail-overlay"
@@ -374,9 +376,34 @@ export function SongDetail({
                                         <span>Tonalidad</span>
                                         <strong>{displayedTonality}</strong>
                                         <div className="choir-song-transpose">
-                                            <button type="button" onClick={() => setTranspose((v) => v - 1)}>-½</button>
-                                            <button type="button" onClick={() => setTranspose(0)}>0</button>
-                                            <button type="button" onClick={() => setTranspose((v) => v + 1)}>+½</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setTranspose((v) => v - 1)}
+                                                title="Bajar medio tono"
+                                            >
+                                                -½
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setTranspose((v) => v - 1)}
+                                                title="Bajar medio tono"
+                                            >
+                                                -½
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setTranspose(0)}
+                                                title="Restablecer tonalidad original"
+                                            >
+                                                {transpose > 0 ? `+${transpose}` : transpose}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setTranspose((v) => v + 1)}
+                                                title="Subir medio tono"
+                                            >
+                                                +½
+                                            </button>
                                         </div>
                                     </div>
                                 )}
