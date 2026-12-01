@@ -7,6 +7,7 @@ import {
     Music2,
     Pause,
     Play,
+    Printer,
     RotateCcw,
     X,
 } from "lucide-react";
@@ -17,6 +18,8 @@ import {
     playMelodyLine,
     playSingleMelodyNote,
 } from "@/services/utils/melody-player.util";
+import { printSingleSongPdf } from "@/services/utils/song-export.util";
+
 
 type SongLink = { linkId: number; platformName: string; linkUrl: string };
 type SongAuthor = { name: string };
@@ -78,6 +81,7 @@ type SongDetailProps = {
     song: Song | null;
     songs?: Song[];
     mode?: "lyrics" | "full";
+    choirName?: string;
     onClose: () => void;
     onNavigate?: (song: Song, mode: "lyrics" | "full") => void;
 };
@@ -86,6 +90,7 @@ export function SongDetail({
     song,
     songs = [],
     mode = "lyrics",
+    choirName,
     onClose,
     onNavigate,
 }: SongDetailProps) {
@@ -459,6 +464,14 @@ export function SongDetail({
                         )}
                     </div>
                     <div className="choir-song-scroll-controls">
+                        <button
+                            type="button"
+                            className="choir-song-scroll-button"
+                            onClick={() => printSingleSongPdf({ song, choirName })}
+                            title="Imprimir / Guardar PDF del canto"
+                        >
+                            <Printer size={17} />
+                        </button>
                         <button type="button" className="choir-song-scroll-button" onClick={() => { setIsAutoScrolling(false); scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" }); }} title="Volver al inicio">
                             <RotateCcw size={17} />
                         </button>
@@ -579,6 +592,40 @@ export function SongDetail({
                                             });
                                         };
 
+                                        const renderMelodyWithHighlight = (text: string) => {
+                                            if (stepNoteState?.lineId !== line.id) return text;
+                                            let noteCounter = -1;
+                                            return text.split(/(\s+)/).map((part, idx) => {
+                                                if (!part || /^\s+$/.test(part)) {
+                                                    return <span key={idx}>{part}</span>;
+                                                }
+                                                noteCounter += 1;
+                                                const isCurrent = noteCounter === stepNoteState.index;
+                                                if (!isCurrent) {
+                                                    return <span key={idx}>{part}</span>;
+                                                }
+                                                return (
+                                                    <span
+                                                        key={idx}
+                                                        style={{
+                                                            display: "inline-block",
+                                                            transform: "scale(1.38)",
+                                                            transformOrigin: "center bottom",
+                                                            backgroundColor: "#fef08a",
+                                                            color: "#854d0e",
+                                                            border: "1px solid #eab308",
+                                                            borderRadius: "4px",
+                                                            padding: "0 3px",
+                                                            fontWeight: 900,
+                                                            boxShadow: "0 2px 6px rgba(234,179,8,0.35)",
+                                                        }}
+                                                    >
+                                                        {part}
+                                                    </span>
+                                                );
+                                            });
+                                        };
+
                                         return (
                                             <div
                                                 key={line.id}
@@ -641,7 +688,10 @@ export function SongDetail({
                                                 )}
                                                 {isLyricsLine
                                                     ? renderLyricsWithVoices(displayedText, line.voices)
-                                                    : displayedText}
+                                                    : isMelodyLine
+                                                        ? renderMelodyWithHighlight(displayedText)
+                                                        : displayedText}
+
                                             </div>
                                         );
                                     })}

@@ -748,8 +748,8 @@
     min-width: 0;
     width: 100%;
     font-size: clamp(0.88rem, 1.35vw, 1.12rem);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    white-space: pre;
+    overflow-x: auto;
   }
 }
 
@@ -785,9 +785,14 @@
   letter-spacing: 0;
 }
 
+/* Armonía (H) en celular: una sola línea */
 .choir-song-line-h {
-  color: #8c6d23;
-  font-weight: 700;
+  min-width: 0;
+  width: 100%;
+  font-size: clamp(0.62rem, 2.5vw, 0.82rem);
+  line-height: 1.22;
+  white-space: pre;
+  overflow-x: auto;
 }
 
 .choir-song-line-m {
@@ -906,9 +911,8 @@
     overflow-x: hidden;
   }
 
-  /* Armonía (H) y Arreglos (A) en celular */
+  /* Arreglos (A) en celular */
   .choir-song-line,
-  .choir-song-line-h,
   .choir-song-line-a {
     min-width: 0;
     width: 100%;
@@ -917,6 +921,16 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+
+  /* Armonía (H) en celular: una sola línea */
+  .choir-song-line-h {
+    min-width: 0;
+    width: 100%;
+    font-size: clamp(0.62rem, 2.5vw, 0.82rem);
+    line-height: 1.22;
+    white-space: pre;
+    overflow-x: auto;
   }
 
   /* Melodía (M): más pequeña en celular para caber en una sola línea */

@@ -10,6 +10,7 @@ import {
     ListMusic,
     Eye,
     Edit3,
+    FileText,
 } from "lucide-react";
 import { schemasService } from "@/services/schemas.service";
 import { songsService } from "@/services/songs.service";
@@ -17,7 +18,10 @@ import {
     pastoralGroupsService,
     type PastoralGroup,
 } from "@/services/pastoral-groups.service";
+import { downloadSchemaWordDoc } from "@/services/utils/song-export.util";
+import { mapSupabaseSongToDetailSong } from "@/services/utils/song-mapper.util";
 import type { Song } from "@/services/models/music.model";
+
 
 interface SelectedSchemaItem {
     songId: number;
@@ -132,6 +136,52 @@ export function SchemaForm() {
             setLoading(false);
         }
     };
+    const handleExportWordFromForm = async () => {
+        if (items.length === 0) return;
+        const selectedChoirName =
+            choirs.find((c) => c.id === Number(choirGroupId))?.name ?? null;
+
+        const fullSongs = await Promise.all(
+            items.map(async (it) => {
+                const rawSong = await songsService.getSongById(it.songId);
+                return {
+                    moment: it.liturgicalMoment || null,
+                    song: mapSupabaseSongToDetailSong(
+                        {
+                            id: rawSong.id,
+                            slug: rawSong.slug,
+                            name: rawSong.name,
+                            chord: rawSong.chord,
+                            capo_tasto: rawSong.capoTasto,
+                            is_strophic: rawSong.isStrophic,
+                            melody_note_duration: rawSong.melodyNoteDuration,
+                            authors: rawSong.authors,
+                            sections: (rawSong.sections ?? []).map((sec) => ({
+                                id: sec.id,
+                                type_section_id: sec.typeSectionId,
+                                section_number: sec.sectionNumber,
+                                section_order: sec.sectionOrder,
+                                details: (sec.details ?? []).map((det) => ({
+                                    id: det.id,
+                                    type_detail_id: det.typeDetailId,
+                                    arrangement_id: det.arrangementId,
+                                    line_order: det.lineOrder,
+                                    song_text: det.songText,
+                                })),
+                            })),
+                        },
+                        choirGroupId ? Number(choirGroupId) : undefined
+                    ),
+                };
+            })
+        );
+
+        downloadSchemaWordDoc({
+            schemaName: name.trim() || "Esquema de Misa",
+            choirName: selectedChoirName,
+            items: fullSongs,
+        });
+    };
     return (
         <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
             <div className="mx-auto max-w-3xl px-4 sm:px-6">
@@ -152,6 +202,16 @@ export function SchemaForm() {
                         >
                             <ArrowLeft size={15} /> Esquemas
                         </Link>
+                        {items.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={handleExportWordFromForm}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 sm:text-sm"
+                                title="Descargar Word tamaño carta doble cara"
+                            >
+                                <FileText size={15} /> Word
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={handleSave}

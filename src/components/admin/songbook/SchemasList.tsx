@@ -11,9 +11,12 @@ import {
     ChevronDown,
     ChevronUp,
     Eye,
+    FileText,
 } from "lucide-react";
 import { supabase } from "@/services/supabaseClient";
 import { schemasService } from "@/services/schemas.service";
+import { downloadSchemaWordDoc } from "@/services/utils/song-export.util";
+import { mapSupabaseSongToDetailSong } from "@/services/utils/song-mapper.util";
 
 interface SchemaSongPreview {
     position: number;
@@ -101,6 +104,26 @@ export function SchemasList() {
         if (!window.confirm(`¿Deseas desactivar el esquema "${name}"?`)) return;
         await schemasService.deleteSchema(id);
         loadSchemas();
+    }
+    async function handleExportWord(
+        slug: string,
+        fallbackName: string,
+        fallbackChoir?: string | null
+    ) {
+        const full = await schemasService.getFullSchemaBySlug(slug);
+        if (!full) return;
+        const choirId = full.choir_group_id ?? undefined;
+        const items = (full.playlist_songs ?? [])
+            .filter((ps: any) => ps.song)
+            .map((ps: any) => ({
+                moment: ps.liturgical_moment,
+                song: mapSupabaseSongToDetailSong(ps.song, choirId),
+            }));
+        downloadSchemaWordDoc({
+            schemaName: full.name || fallbackName,
+            choirName: (full as any).choirGroup?.name || fallbackChoir,
+            items,
+        });
     }
     const uniqueSeasons = useMemo(
         () =>
@@ -362,7 +385,14 @@ export function SchemasList() {
                                             >
                                                 <Trash2 size={16} />
                                             </button>
-
+                                            <button
+                                                type="button"
+                                                onClick={() => handleExportWord(sc.slugPlayList, sc.name, sc.choirName)}
+                                                className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                                                title="Descargar Word tamaño carta doble cara"
+                                            >
+                                                <FileText size={14} /> Word
+                                            </button>
                                             <Link
                                                 to={`/admin-schemas/edit/${sc.slugPlayList}`}
                                                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"

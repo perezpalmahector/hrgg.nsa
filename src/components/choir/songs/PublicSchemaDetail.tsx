@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, Calendar, ExternalLink, Music2, Users } from "lucide-react";
+import { ArrowLeft, BookOpen, Calendar, ExternalLink, FileText, Music2, Users } from "lucide-react";
+import { downloadSchemaWordDoc } from "@/services/utils/song-export.util";
 import { schemasService } from "@/services/schemas.service";
 import { mapSupabaseSongToDetailSong } from "@/services/utils/song-mapper.util";
 import SongDetail, { type Song } from "@/components/choir/SongDetail";
+
 
 export function PublicSchemaDetail() {
     const { slug } = useParams();
@@ -61,16 +63,31 @@ export function PublicSchemaDetail() {
                             {schema.scheme_year && (
                                 <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600">Ciclo {schema.scheme_year}</span>
                             )}
-                            {schema.choir_group_id && (
+                            {(schema.choirGroup?.name || schema.choir_group_id) && (
                                 <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                                    <Users size={13} /> Coro asignado
+                                    <Users size={13} /> {schema.choirGroup?.name || "Coro asignado"}
                                 </span>
                             )}
                         </div>
                     </div>
-                    <Link to="/esquemas" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 sm:text-sm">
-                        <ArrowLeft size={15} /> Todos los esquemas
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                downloadSchemaWordDoc({
+                                    schemaName: schema.name,
+                                    choirName: schema.choirGroup?.name,
+                                    items: mappedItems,
+                                })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:text-sm"
+                        >
+                            <FileText size={15} /> Descargar Word
+                        </button>
+                        <Link to="/esquemas" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 sm:text-sm">
+                            <ArrowLeft size={15} /> Todos los esquemas
+                        </Link>
+                    </div>
                 </div>
 
                 <div className="space-y-3">
@@ -122,10 +139,12 @@ export function PublicSchemaDetail() {
                         song={selectedSong}
                         songs={allSongs}
                         mode={selectedMode}
+                        choirName={schema.choirGroup?.name}
                         onClose={() => setSelectedSong(null)}
                         onNavigate={(nextSong, nextMode) => { setSelectedSong(nextSong); setSelectedMode(nextMode); }}
                     />
                 )}
+
             </div>
         </main>
     );

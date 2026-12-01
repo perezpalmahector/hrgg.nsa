@@ -75,6 +75,7 @@ export const schemasService = {
         liturgical_season,
         scheme_year,
         choir_group_id,
+        choirGroup:pastoral_groups ( id, name ),
         playlist_songs (
           position,
           liturgical_moment,
