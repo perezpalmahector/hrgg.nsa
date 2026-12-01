@@ -6,6 +6,8 @@ import { Hero } from "@/components/home/Hero";
 import Services from "@/components/services/Services";
 import ConfessionGuide from "@/components/services/ConfessionGuide";
 import ChoirSongs from "@/components/choir/ChoirSongs";
+import { PublicSchemasList } from "@/components/choir/songs/PublicSchemasList";
+import { PublicSchemaDetail } from "@/components/choir/songs/PublicSchemaDetail";
 import { News } from "@/components/news/News";
 import Gallery from "@/components/gallery/Gallery";
 import History from "@/components/history/History";
@@ -26,7 +28,6 @@ import { SchemasList } from "@/components/admin/songbook/SchemasList";
 import { SchedulesManager } from "@/components/admin/songbook/SchedulesManager";
 import { PastoralGroupsManager } from "@/components/admin/songbook/PastoralGroupsManager";
 import { SchemaForm } from "@/components/admin/songbook/SchemaForm";
-
 
 function HomeContent() {
   return (
@@ -88,8 +89,13 @@ function App() {
           <Route path="/contact" element={<SectionPage sectionId="contacto" />} />
           <Route path="/prayers" element={<SectionPage sectionId="oraciones" />} />
 
+          {/* Rutas Públicas de Cancionero y Esquemas */}
           <Route path="/songs" element={<SongsList />} />
           <Route path="/song/:id" element={<SongFullDetail />} />
+          <Route path="/esquemas" element={<PublicSchemasList />} />
+          <Route path="/schemas" element={<PublicSchemasList />} />
+          <Route path="/esquema/:slug" element={<PublicSchemaDetail />} />
+          <Route path="/schema/:slug" element={<PublicSchemaDetail />} />
 
           <Route path="/admin" element={<AdminDashboard />} />
 
