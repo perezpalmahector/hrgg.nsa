@@ -39,6 +39,7 @@ export const songsService = {
         isRepeatVerse:is_repeat_verse, isActive:is_active,
         authors ( id, name ),
         categories:song_types ( id, name, parentTypeId:parent_type_id, levelNumber:level_number ),
+        arrangements:song_arrangements ( id, songId:song_id, choirId:choir_id, name, description, isDefault:is_default ),
         tabs:song_tabs ( id, instrument, tuning, tabContent:tab_content, tabOrder:tab_order ),
         links:song_links ( id, platformName:platform_name, linkUrl:link_url, priority ),
         sections:song_sections (
@@ -50,6 +51,7 @@ export const songsService = {
           details:song_details (
             id,
             typeDetailId:type_detail_id,
+            arrangementId:arrangement_id,
             lineOrder:line_order,
             songText:song_text,
             voices:song_detail_voices (
@@ -71,6 +73,7 @@ export const songsService = {
         ascending: true,
       })
       .order("priority", { referencedTable: "song_links", ascending: true })
+      .order("id", { referencedTable: "song_arrangements", ascending: true })
       .single();
 
     if (error) throw error;

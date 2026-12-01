@@ -20,15 +20,28 @@ export interface VoicePart {
 export interface DetailVoice {
   id?: number;
   voicePartId: number;
+  choirId?: number | null;
   voicePart?: VoicePart;
   startIndex: number;
   endIndex: number;
   notes?: string;
 }
 
+export interface SongArrangement {
+  id?: number;
+  tempId?: string;
+  songId?: number;
+  choirId?: number | null;
+  name: string;
+  description?: string;
+  isDefault?: boolean;
+}
+
 export interface SongDetailLine {
   id?: number;
-  typeDetailId: 1 | 2 | 3; // 1 = Harmony (H), 2 = Melody (M), 3 = Lyric (L)
+  typeDetailId: 1 | 2 | 3 | 4; // 1 = Harmony (H), 2 = Melody (M), 3 = Lyric (L), 4 = Arrangement (A)
+  arrangementId?: number | null;
+  arrangementTempId?: string | null;
   lineOrder: number;
   songText: string;
   voices?: DetailVoice[];
@@ -71,6 +84,7 @@ export interface Song {
   isActive: boolean;
   authors: Author[];
   categories?: Category[];
+  arrangements?: SongArrangement[];
   sections?: SongSection[];
   tabs?: SongTab[];
   links?: SongLink[];

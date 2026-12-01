@@ -86,6 +86,7 @@ export const schemasService = {
             capo_tasto,
             authors ( name ),
             categories:song_types ( id, name ),
+            arrangements:song_arrangements ( id, choir_id, name, description, is_default ),
             links:song_links ( id, platform_name, link_url, priority ),
             sections:song_sections (
               id,
@@ -95,6 +96,7 @@ export const schemasService = {
               details:song_details (
                 id,
                 type_detail_id,
+                arrangement_id,
                 line_order,
                 song_text,
                 voices:song_detail_voices (
@@ -118,6 +120,7 @@ export const schemasService = {
     if (error) throw error;
     return data;
   },
+
   async saveSchema(
     schemaData: {
       id?: number;

@@ -1,9 +1,31 @@
 import type { Song } from "@/components/choir/SongDetail";
 
-export function mapSupabaseSongToDetailSong(raw: any, choirId?: number): Song {
+export interface MappedDetailSong extends Song {
+  choirId?: number;
+  arrangements?: {
+    id: number;
+    choirId?: number | null;
+    name: string;
+    description?: string;
+    isDefault?: boolean;
+  }[];
+}
+
+export function mapSupabaseSongToDetailSong(
+  raw: any,
+  choirId?: number,
+): MappedDetailSong {
   const sortedSections = [...(raw.sections ?? [])].sort(
     (a, b) => a.section_order - b.section_order,
   );
+
+  const arrangements = (raw.arrangements ?? []).map((a: any) => ({
+    id: a.id,
+    choirId: a.choir_id ?? null,
+    name: a.name,
+    description: a.description,
+    isDefault: a.is_default,
+  }));
 
   return {
     id: raw.id,
@@ -11,6 +33,8 @@ export function mapSupabaseSongToDetailSong(raw: any, choirId?: number): Song {
     name: raw.name,
     tonality: raw.chord,
     capotraste: raw.capo_tasto ?? undefined,
+    choirId,
+    arrangements,
     authors: raw.authors ?? [],
     categories: raw.categories ?? [],
     songlinks: (raw.links ?? [])
@@ -34,7 +58,10 @@ export function mapSupabaseSongToDetailSong(raw: any, choirId?: number): Song {
               ? "H"
               : det.type_detail_id === 2
                 ? "M"
-                : "L",
+                : det.type_detail_id === 4
+                  ? "A"
+                  : "L",
+          arrangementId: det.arrangement_id ?? null,
           order: det.line_order,
           text: det.song_text,
           voices: (det.voices ?? [])

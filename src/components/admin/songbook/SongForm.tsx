@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ClipboardPaste, Save, Plus, Trash2, Mic } from "lucide-react";
+import { ArrowLeft, ClipboardPaste, Save, Plus, Trash2, Mic, Layers } from "lucide-react";
 import { songsService } from "@/services/songs.service";
 import { parishData } from "@/services/parishData";
 import { parseRawSongText } from "@/services/utils/song-parser.util";
 import { VoiceAssigner } from "./VoiceAssigner";
-import type { SongSection, SongTab, SongLink } from "@/services/models/music.model";
+import type { SongSection, SongTab, SongLink, SongArrangement } from "@/services/models/music.model";
 
 export function SongForm() {
     const { id } = useParams();
@@ -23,6 +23,8 @@ export function SongForm() {
 
     const [selectedAuthorIds, setSelectedAuthorIds] = useState<number[]>([]);
     const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+    const [arrangements, setArrangements] = useState<SongArrangement[]>([]);
+    const [activeArrangementKey, setActiveArrangementKey] = useState<string>("");
     const [sections, setSections] = useState<SongSection[]>([]);
     const [tabs, setTabs] = useState<SongTab[]>([]);
     const [links, setLinks] = useState<SongLink[]>([]);
@@ -55,6 +57,11 @@ export function SongForm() {
                 setMasterId(song.masterId ?? null);
                 setSelectedAuthorIds(song.authors.map(a => a.id!));
                 setSelectedCategoryIds((song.categories ?? []).map(c => c.id));
+                const loadedArrs = song.arrangements ?? [];
+                setArrangements(loadedArrs);
+                if (loadedArrs.length > 0) {
+                    setActiveArrangementKey(String(loadedArrs[0].id ?? loadedArrs[0].tempId ?? ""));
+                }
                 setSections(song.sections ?? []);
                 setTabs(song.tabs ?? []);
                 setLinks(song.links ?? []);
@@ -70,19 +77,106 @@ export function SongForm() {
         setRawImportText("");
     };
 
-    const addSection = () => {
-        setSections(prev => [...prev, { typeSectionId: 2, sectionNumber: prev.length + 1, sectionOrder: prev.length + 1, details: [] }]);
+    const addArrangement = () => {
+        const tempId = crypto.randomUUID();
+        setArrangements(prev => [
+            ...prev,
+            {
+                tempId,
+                name: `Arreglo #${prev.length + 1}`,
+                choirId: null,
+                isDefault: prev.length === 0
+            }
+        ]);
+        setActiveArrangementKey(tempId);
     };
 
-    const addDetail = (sIdx: number, typeDetailId: 1 | 2 | 3) => {
+    const removeArrangement = (idx: number) => {
+        const target = arrangements[idx];
+        const targetKey = String(target?.id ?? target?.tempId ?? "");
+        setArrangements(prev => prev.filter((_, i) => i !== idx));
+        setSections(prev =>
+            prev.map(sec => ({
+                ...sec,
+                details: sec.details.filter(
+                    d =>
+                        d.typeDetailId !== 4 ||
+                        String(d.arrangementId ?? d.arrangementTempId ?? "") !== targetKey
+                )
+            }))
+        );
+    };
+
+    const addSection = () => {
+        setSections(prev => [
+            ...prev,
+            { typeSectionId: 2, sectionNumber: prev.length + 1, sectionOrder: prev.length + 1, details: [] }
+        ]);
+    };
+
+    const addDetail = (sIdx: number, typeDetailId: 1 | 2 | 3 | 4) => {
+        let selectedArr = arrangements.find(
+            a => String(a.id ?? a.tempId) === activeArrangementKey
+        );
+
+        // Si se agrega una línea de arreglo y aún no hay versión creada, se crea una automáticamente
+        if (typeDetailId === 4 && !selectedArr) {
+            const tempId = crypto.randomUUID();
+            selectedArr = {
+                tempId,
+                name: "Arreglo Principal",
+                choirId: null,
+                isDefault: true
+            };
+            setArrangements(prev => [...prev, selectedArr!]);
+            setActiveArrangementKey(tempId);
+        }
+
         setSections(prev => prev.map((sec, i) =>
-            i === sIdx ? { ...sec, details: [...sec.details, { typeDetailId, lineOrder: sec.details.length + 1, songText: "", voices: [] }] } : sec
+            i === sIdx ? {
+                ...sec,
+                details: [
+                    ...sec.details,
+                    {
+                        typeDetailId,
+                        arrangementId: typeDetailId === 4 ? (selectedArr?.id ?? null) : null,
+                        arrangementTempId: typeDetailId === 4 ? (selectedArr?.tempId ?? null) : null,
+                        lineOrder: sec.details.length + 1,
+                        songText: "",
+                        voices: []
+                    }
+                ]
+            } : sec
         ));
     };
 
     const updateDetailText = (sIdx: number, dIdx: number, songText: string) => {
         setSections(prev => prev.map((sec, i) =>
             i === sIdx ? { ...sec, details: sec.details.map((d, j) => (j === dIdx ? { ...d, songText } : d)) } : sec
+        ));
+    };
+
+    const updateDetailArrangement = (sIdx: number, dIdx: number, arrKey: string) => {
+        const found = arrangements.find(a => String(a.id ?? a.tempId) === arrKey);
+        setSections(prev => prev.map((sec, i) =>
+            i === sIdx ? {
+                ...sec,
+                details: sec.details.map((d, j) =>
+                    j === dIdx
+                        ? {
+                            ...d,
+                            arrangementId: found?.id ?? null,
+                            arrangementTempId: found?.tempId ?? null
+                        }
+                        : d
+                )
+            } : sec
+        ));
+    };
+
+    const removeDetail = (sIdx: number, dIdx: number) => {
+        setSections(prev => prev.map((sec, i) =>
+            i === sIdx ? { ...sec, details: sec.details.filter((_, j) => j !== dIdx) } : sec
         ));
     };
 
@@ -143,6 +237,7 @@ export function SongForm() {
                 isRepeatVerse,
                 authorIds: selectedAuthorIds,
                 categoryIds: selectedCategoryIds,
+                arrangements,
                 sections: normalizedSections, tabs, links
             });
             navigate(`/song/${savedId}`);
@@ -220,6 +315,84 @@ export function SongForm() {
                     </div>
                 </div>
 
+                {/* Versiones de Arreglos */}
+                <div className="mb-6 rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Layers size={16} className="text-emerald-600" />
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                                Versiones de Arreglos ({arrangements.length})
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={addArrangement}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                        >
+                            <Plus size={14} /> Nueva Versión de Arreglo
+                        </button>
+                    </div>
+
+                    {arrangements.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                            Crea una versión de arreglo para añadir líneas de arreglo (A) independientes de la melodía (M).
+                        </p>
+                    ) : (
+                        <div className="space-y-2">
+                            {arrangements.map((arr, idx) => {
+                                const key = String(arr.id ?? arr.tempId ?? "");
+                                return (
+                                    <div key={key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-emerald-800" title="Arreglo activo al agregar nuevas líneas (A)">
+                                            <input
+                                                type="radio"
+                                                name="activeArrangement"
+                                                checked={activeArrangementKey === key}
+                                                onChange={() => setActiveArrangementKey(key)}
+                                                className="accent-emerald-600"
+                                            />
+                                            Activa
+                                        </label>
+                                        <input
+                                            value={arr.name}
+                                            onChange={e => setArrangements(prev => prev.map((a, i) => i === idx ? { ...a, name: e.target.value } : a))}
+                                            placeholder="Nombre del arreglo (ej. Coro Juvenil, Solemne...)"
+                                            className="min-w-[180px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                                        />
+                                        <select
+                                            value={arr.choirId ?? ""}
+                                            onChange={e => setArrangements(prev => prev.map((a, i) => i === idx ? { ...a, choirId: e.target.value ? Number(e.target.value) : null } : a))}
+                                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                                        >
+                                            <option value="">Todos los coros</option>
+                                            {parishData.choirs.map(c => (
+                                                <option key={c.choirId} value={c.choirId}>{c.choirName}</option>
+                                            ))}
+                                        </select>
+                                        <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-600">
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(arr.isDefault)}
+                                                onChange={e => setArrangements(prev => prev.map((a, i) => ({ ...a, isDefault: i === idx ? e.target.checked : false })))}
+                                                className="accent-emerald-600"
+                                            />
+                                            Predeterminado
+                                        </label>
+                                        <button
+                                            type="button"
+                                            onClick={() => removeArrangement(idx)}
+                                            className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                            title="Eliminar versión de arreglo"
+                                        >
+                                            <Trash2 size={14} />
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+
                 <div className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
                     {(["sections", "tabs", "categories", "links"] as const).map(tab => (
                         <button key={tab} type="button" onClick={() => setActiveTab(tab)}
@@ -231,6 +404,7 @@ export function SongForm() {
                         </button>
                     ))}
                 </div>
+
                 {activeTab === "sections" && (
                     <div className="space-y-4">
                         {sections.map((sec, sIdx) => (
@@ -243,26 +417,66 @@ export function SongForm() {
                                         </select>
                                     </div>
                                     <button type="button" onClick={() => setSections(prev => prev.filter((_, i) => i !== sIdx))} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600">
-                                        <Trash2 size={14} /> Quitar
+                                        <Trash2 size={14} /> Quitar sección
                                     </button>
                                 </div>
 
                                 <div className="space-y-2.5">
                                     {sec.details.map((det, dIdx) => {
                                         const key = `${sIdx}-${dIdx}`;
+                                        const detArrKey = String(det.arrangementId ?? det.arrangementTempId ?? "");
                                         return (
                                             <div key={dIdx} className="space-y-1.5">
-                                                <div className="flex items-center gap-2">
-                                                    <span className={`w-8 rounded-lg py-1.5 text-center text-xs font-extrabold ${det.typeDetailId === 1 ? "bg-[#00a8c6]/15 text-[#008da5]" : det.typeDetailId === 2 ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-700"}`}>
-                                                        {det.typeDetailId === 1 ? "H" : det.typeDetailId === 2 ? "M" : "L"}
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className={`w-8 rounded-lg py-1.5 text-center text-xs font-extrabold ${det.typeDetailId === 1 ? "bg-[#00a8c6]/15 text-[#008da5]" :
+                                                        det.typeDetailId === 2 ? "bg-purple-100 text-purple-700" :
+                                                            det.typeDetailId === 4 ? "bg-emerald-100 text-emerald-700" :
+                                                                "bg-slate-100 text-slate-700"
+                                                        }`}>
+                                                        {det.typeDetailId === 1 ? "H" : det.typeDetailId === 2 ? "M" : det.typeDetailId === 4 ? "A" : "L"}
                                                     </span>
-                                                    <input ref={el => { lineRefs.current[key] = el; }} value={det.songText} onChange={e => updateDetailText(sIdx, dIdx, e.target.value)} className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
+
+                                                    {det.typeDetailId === 4 && arrangements.length > 0 && (
+                                                        <select
+                                                            value={detArrKey}
+                                                            onChange={e => updateDetailArrangement(sIdx, dIdx, e.target.value)}
+                                                            className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800"
+                                                        >
+                                                            {arrangements.map(a => {
+                                                                const aKey = String(a.id ?? a.tempId ?? "");
+                                                                return (
+                                                                    <option key={aKey} value={aKey}>
+                                                                        {a.name}
+                                                                    </option>
+                                                                );
+                                                            })}
+                                                        </select>
+                                                    )}
+
+                                                    <input
+                                                        ref={el => { lineRefs.current[key] = el; }}
+                                                        value={det.songText}
+                                                        onChange={e => updateDetailText(sIdx, dIdx, e.target.value)}
+                                                        placeholder={det.typeDetailId === 4 ? "Escribe notas, acordes o indicaciones del arreglo..." : ""}
+                                                        className="min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none"
+                                                    />
+
                                                     {det.typeDetailId === 3 && (
                                                         <button type="button" onClick={() => openVoiceSelector(key, sIdx, dIdx, det.songText)} className="inline-flex items-center gap-1 rounded-xl border border-[#00a8c6]/30 bg-[#00a8c6]/10 px-3 py-1.5 text-xs font-semibold text-[#008da5] hover:bg-[#00a8c6]/20">
                                                             <Mic size={14} /> Voz
                                                         </button>
                                                     )}
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeDetail(sIdx, dIdx)}
+                                                        title="Eliminar línea"
+                                                        className="rounded-xl border border-slate-200 p-1.5 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
                                                 </div>
+
                                                 {voiceError[key] && <p className="pl-10 text-xs font-medium text-amber-700">{voiceError[key]}</p>}
                                                 {det.voices && det.voices.length > 0 && (
                                                     <div className="flex flex-wrap gap-1.5 pl-10">
@@ -294,7 +508,8 @@ export function SongForm() {
 
                                 <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                                     <button type="button" onClick={() => addDetail(sIdx, 1)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">+ Armonía (H)</button>
-                                    <button type="button" onClick={() => addDetail(sIdx, 2)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">+ Melodía (M)</button>
+                                    <button type="button" onClick={() => addDetail(sIdx, 2)} className="rounded-xl border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100">+ Melodía (M)</button>
+                                    <button type="button" onClick={() => addDetail(sIdx, 4)} className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">+ Arreglo (A)</button>
                                     <button type="button" onClick={() => addDetail(sIdx, 3)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">+ Letra (L)</button>
                                 </div>
                             </div>
@@ -363,3 +578,4 @@ export function SongForm() {
 }
 
 export default SongForm;
+

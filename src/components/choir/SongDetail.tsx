@@ -18,6 +18,14 @@ type SongAuthor = { name: string };
 type SongPerformer = { name: string };
 type SongCategory = { id?: number; name?: string };
 
+export type SongArrangementItem = {
+    id: number;
+    choirId?: number | null;
+    name: string;
+    description?: string;
+    isDefault?: boolean;
+};
+
 export type SongLineVoice = {
     startIndex: number;
     endIndex: number;
@@ -28,6 +36,7 @@ export type SongLineVoice = {
 type SongLine = {
     id: number;
     type: string;
+    arrangementId?: number | null;
     order: number;
     text: string;
     voices?: SongLineVoice[];
@@ -45,8 +54,10 @@ export type Song = {
     id: number;
     slug: string;
     name: string;
+    choirId?: number;
     tonality?: string;
     capotraste?: number;
+    arrangements?: SongArrangementItem[];
     songlinks?: SongLink[];
     authors?: SongAuthor[];
     performers?: SongPerformer[];
@@ -61,7 +72,6 @@ type SongDetailProps = {
     onClose: () => void;
     onNavigate?: (song: Song, mode: "lyrics" | "full") => void;
 };
-
 export function SongDetail({
     song,
     songs = [],
@@ -76,6 +86,10 @@ export function SongDetail({
     const [isAutoScrolling, setIsAutoScrolling] = useState(false);
     const [speed, setSpeed] = useState(20);
     const [transpose, setTranspose] = useState(0);
+
+    const [showMelody, setShowMelody] = useState(true);
+    const [showArrangement, setShowArrangement] = useState(true);
+    const [selectedArrangementId, setSelectedArrangementId] = useState<number | "all">("all");
 
     const currentIndex = useMemo(
         () => (song ? songs.findIndex((item) => item.id === song.id || item.slug === song.slug) : -1),
@@ -94,7 +108,14 @@ export function SongDetail({
     const displayedTonality = song?.tonality ? transposeTonality(song.tonality, transpose) : undefined;
     const soundingTonality = song?.tonality ? transposeTonality(song.tonality, transpose + (capo ?? 0)) : undefined;
 
-    useEffect(() => setTranspose(0), [song?.id]);
+    useEffect(() => {
+        setTranspose(0);
+        const choirMatch =
+            song?.arrangements?.find((a) => a.choirId === song?.choirId) ??
+            song?.arrangements?.find((a) => a.isDefault) ??
+            song?.arrangements?.at(0);
+        setSelectedArrangementId(choirMatch ? choirMatch.id : "all");
+    }, [song?.id, song?.choirId]);
 
     const filteredSections = useMemo(() => {
         if (!song?.sections) return [];
@@ -104,11 +125,21 @@ export function SongDetail({
                 const lines =
                     mode === "lyrics"
                         ? sectionLines.filter((line) => line.type.toUpperCase() === "L")
-                        : sectionLines;
+                        : sectionLines.filter((line) => {
+                            const type = line.type.toUpperCase();
+                            if (type === "M" && !showMelody) return false;
+                            if (type === "A") {
+                                if (!showArrangement) return false;
+                                if (selectedArrangementId !== "all" && line.arrangementId !== selectedArrangementId) {
+                                    return false;
+                                }
+                            }
+                            return true;
+                        });
                 return { ...section, lines };
             })
             .filter((section) => section.lines.length > 0);
-    }, [song, mode]);
+    }, [song, mode, showMelody, showArrangement, selectedArrangementId]);
 
     useEffect(() => {
         document.body.style.overflow = "hidden";
@@ -116,7 +147,6 @@ export function SongDetail({
             document.body.style.overflow = "";
         };
     }, []);
-
     useEffect(() => {
         setIsAutoScrolling(false);
         lastTimeRef.current = null;
@@ -224,7 +254,6 @@ export function SongDetail({
                         <X size={24} strokeWidth={2} />
                     </button>
                 </header>
-
                 {hasNavigation && (
                     <div className="choir-song-navigation">
                         <button type="button" onClick={() => onNavigate?.(songs[previousIndex], mode)} className="choir-song-navigation-button">
@@ -240,8 +269,55 @@ export function SongDetail({
                 )}
 
                 <div className="choir-song-detail-toolbar">
-                    <div className="choir-song-detail-mode">
-                        <span>{mode === "lyrics" ? "Solo letra" : "Letra + armonía + melodía"}</span>
+                    <div className="choir-song-detail-mode" style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                        {mode === "lyrics" ? (
+                            <span>Solo letra</span>
+                        ) : (
+                            <>
+                                <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: "#7e22ce" }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={showMelody}
+                                        onChange={() => setShowMelody((v) => !v)}
+                                    />
+                                    Melodía (M)
+                                </label>
+                                <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: "#047857" }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={showArrangement}
+                                        onChange={() => setShowArrangement((v) => !v)}
+                                    />
+                                    Arreglo (A)
+                                </label>
+                                {song.arrangements && song.arrangements.length > 0 && showArrangement && (
+                                    <select
+                                        value={selectedArrangementId}
+                                        onChange={(e) =>
+                                            setSelectedArrangementId(
+                                                e.target.value === "all" ? "all" : Number(e.target.value)
+                                            )
+                                        }
+                                        style={{
+                                            fontSize: "12px",
+                                            padding: "2px 8px",
+                                            borderRadius: "8px",
+                                            border: "1px solid #a7f3d0",
+                                            backgroundColor: "#ecfdf5",
+                                            color: "#065f46",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        <option value="all">Todos los arreglos</option>
+                                        {song.arrangements.map((arr) => (
+                                            <option key={arr.id} value={arr.id}>
+                                                {arr.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                            </>
+                        )}
                     </div>
                     <div className="choir-song-scroll-controls">
                         <button type="button" className="choir-song-scroll-button" onClick={() => { setIsAutoScrolling(false); scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" }); }} title="Volver al inicio">
@@ -315,15 +391,44 @@ export function SongDetail({
                             <section key={section.id} className="choir-song-section">
                                 <div className="choir-song-lines">
                                     {section.lines.map((line) => {
-                                        const isLyricsLine = line.type.toUpperCase() === "L";
+                                        const upperType = line.type.toUpperCase();
+                                        const isLyricsLine = upperType === "L";
+                                        const isArrangementLine = upperType === "A";
                                         const displayedText = isLyricsLine
                                             ? line.text
                                             : transposeText(line.text, transpose);
+
+                                        const arrangementName =
+                                            isArrangementLine && selectedArrangementId === "all"
+                                                ? song.arrangements?.find((a) => a.id === line.arrangementId)?.name
+                                                : null;
+
                                         return (
                                             <div
                                                 key={line.id}
                                                 className={`choir-song-line choir-song-line-${line.type.toLowerCase()}`}
+                                                style={
+                                                    isArrangementLine
+                                                        ? { color: "#047857", fontWeight: 600 }
+                                                        : undefined
+                                                }
                                             >
+                                                {arrangementName && (
+                                                    <span
+                                                        style={{
+                                                            display: "inline-block",
+                                                            marginRight: "6px",
+                                                            padding: "1px 6px",
+                                                            borderRadius: "4px",
+                                                            backgroundColor: "#d1fae5",
+                                                            color: "#065f46",
+                                                            fontSize: "0.72em",
+                                                            fontWeight: 700,
+                                                        }}
+                                                    >
+                                                        {arrangementName}
+                                                    </span>
+                                                )}
                                                 {isLyricsLine
                                                     ? renderLyricsWithVoices(displayedText, line.voices)
                                                     : displayedText}
