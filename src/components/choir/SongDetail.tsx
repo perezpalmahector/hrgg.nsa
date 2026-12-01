@@ -17,6 +17,7 @@ import {
     extractMelodyNotes,
     playMelodyLine,
     playSingleMelodyNote,
+    splitMelodyChunkToNotes,
 } from "@/services/utils/melody-player.util";
 import { printSingleSongPdf } from "@/services/utils/song-export.util";
 
@@ -599,28 +600,38 @@ export function SongDetail({
                                                 if (!part || /^\s+$/.test(part)) {
                                                     return <span key={idx}>{part}</span>;
                                                 }
-                                                noteCounter += 1;
-                                                const isCurrent = noteCounter === stepNoteState.index;
-                                                if (!isCurrent) {
+                                                const subNotes = splitMelodyChunkToNotes(part);
+                                                if (subNotes.length === 0) {
                                                     return <span key={idx}>{part}</span>;
                                                 }
                                                 return (
-                                                    <span
-                                                        key={idx}
-                                                        style={{
-                                                            display: "inline-block",
-                                                            transform: "scale(1.38)",
-                                                            transformOrigin: "center bottom",
-                                                            backgroundColor: "#fef08a",
-                                                            color: "#854d0e",
-                                                            border: "1px solid #eab308",
-                                                            borderRadius: "4px",
-                                                            padding: "0 3px",
-                                                            fontWeight: 900,
-                                                            boxShadow: "0 2px 6px rgba(234,179,8,0.35)",
-                                                        }}
-                                                    >
-                                                        {part}
+                                                    <span key={idx}>
+                                                        {subNotes.map((subNote, sIdx) => {
+                                                            noteCounter += 1;
+                                                            const isCurrent = noteCounter === stepNoteState.index;
+                                                            if (!isCurrent) {
+                                                                return <span key={sIdx}>{subNote}</span>;
+                                                            }
+                                                            return (
+                                                                <span
+                                                                    key={sIdx}
+                                                                    style={{
+                                                                        display: "inline-block",
+                                                                        transform: "scale(1.38)",
+                                                                        transformOrigin: "center bottom",
+                                                                        backgroundColor: "#fef08a",
+                                                                        color: "#854d0e",
+                                                                        border: "1px solid #eab308",
+                                                                        borderRadius: "4px",
+                                                                        padding: "0 2px",
+                                                                        fontWeight: 900,
+                                                                        boxShadow: "0 2px 6px rgba(234,179,8,0.35)",
+                                                                    }}
+                                                                >
+                                                                    {subNote}
+                                                                </span>
+                                                            );
+                                                        })}
                                                     </span>
                                                 );
                                             });

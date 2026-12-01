@@ -39,6 +39,9 @@ const NOTE_SEMITONES: Record<string, number> = {
   SI: 11,
 };
 
+const NOTE_TOKEN_REGEX =
+  /(SOL#|SOLB|SOL|DO#|DOB|DO|RE#|REB|RE|MI#|MIB|MI|FA#|FAB|FA|LA#|LAB|LA|SI#|SIB|SI|[A-G][#bB]?)([1-7])?/gi;
+
 let sharedAudioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext {
@@ -71,11 +74,20 @@ export function parseNoteToFrequency(token: string): number | null {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+/** Divide cualquier fragmento (incluso notas pegadas como "F#F#" o "CDE") en notas individuales */
+export function splitMelodyChunkToNotes(chunk: string): string[] {
+  const matches = chunk.match(NOTE_TOKEN_REGEX);
+  return matches ? matches.filter((m) => parseNoteToFrequency(m) !== null) : [];
+}
+
+/** Extrae todas las notas válidas de una línea (separadas o pegadas) */
 export function extractMelodyNotes(melodyText: string): string[] {
-  return melodyText
-    .trim()
-    .split(/\s+/)
-    .filter((token) => parseNoteToFrequency(token) !== null);
+  const notes: string[] = [];
+  for (const part of melodyText.trim().split(/\s+/)) {
+    if (!part) continue;
+    notes.push(...splitMelodyChunkToNotes(part));
+  }
+  return notes;
 }
 
 function scheduleTone(
@@ -135,14 +147,20 @@ export function playMelodyLine(
       continue;
     }
 
-    const freq = parseNoteToFrequency(part);
-    const dur = noteDurations?.[noteIndex] ?? defaultDurationSec;
-
-    if (freq) {
-      oscillators.push(scheduleTone(ctx, freq, currentTime, dur));
-      noteIndex += 1;
+    const notesInChunk = splitMelodyChunkToNotes(part);
+    if (notesInChunk.length > 0) {
+      for (const noteToken of notesInChunk) {
+        const freq = parseNoteToFrequency(noteToken);
+        const dur = noteDurations?.[noteIndex] ?? defaultDurationSec;
+        if (freq) {
+          oscillators.push(scheduleTone(ctx, freq, currentTime, dur));
+          noteIndex += 1;
+        }
+        currentTime += dur;
+      }
+    } else {
+      currentTime += defaultDurationSec;
     }
-    currentTime += dur;
   }
 
   const totalMs = Math.max(100, (currentTime - ctx.currentTime) * 1000);
