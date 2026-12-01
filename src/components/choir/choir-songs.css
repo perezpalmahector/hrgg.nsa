@@ -891,20 +891,42 @@
   }
 
   .choir-song-lines {
-    gap: 0.02rem;
-    overflow-x: auto;
+    gap: 0.04rem;
+    overflow-x: hidden;
   }
 
-  /* Solo en celular: letra más grande y legible manteniendo alineación H, M, A y L */
+  /* Armonía (H) y Arreglos (A) en celular */
   .choir-song-line,
   .choir-song-line-h,
-  .choir-song-line-m,
-  .choir-song-line-a,
-  .choir-song-line-l {
-    min-width: max-content;
-    font-size: clamp(0.84rem, 3.6vw, 1.02rem);
-    line-height: 1.26;
+  .choir-song-line-a {
+    min-width: 0;
+    width: 100%;
+    font-size: clamp(0.72rem, 3vw, 0.88rem);
+    line-height: 1.24;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* Melodía (M): más pequeña en celular para que quepa en una sola línea */
+  .choir-song-line-m {
+    min-width: 0;
+    width: 100%;
+    font-size: clamp(0.58rem, 2.35vw, 0.78rem);
+    line-height: 1.2;
     white-space: pre;
+    overflow: hidden;
+  }
+
+  /* Lírica (L): buen tamaño y salta a la siguiente línea si no cabe */
+  .choir-song-line-l {
+    min-width: 0;
+    width: 100%;
+    font-size: clamp(0.86rem, 3.7vw, 1.02rem);
+    line-height: 1.32;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   /* Etiquetas de voces en celular pasan a una línea debajo de la letra para no romper alineación */
