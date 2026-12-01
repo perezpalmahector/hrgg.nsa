@@ -181,33 +181,53 @@ export function SongDetail({
 
                 let workingLines = [...rawLines];
                 if (isStrophicSong && isVerse && verseIndex > 0) {
-                    const hasOwnH = workingLines.some((l) => l.type.toUpperCase() === "H");
-                    const hasOwnM = workingLines.some((l) => l.type.toUpperCase() === "M");
-                    const lyricLines = workingLines.filter((l) => l.type.toUpperCase() === "L");
+                    const groups: { h?: SongLine; m?: SongLine; a: SongLine[]; l?: SongLine }[] = [];
+                    let current: { h?: SongLine; m?: SongLine; a: SongLine[]; l?: SongLine } = { a: [] };
 
-                    const injected: SongLine[] = [];
-                    lyricLines.forEach((lLine, idx) => {
-                        if (showHarmonyAllVerses && !hasOwnH && firstVerseH[idx]) {
-                            injected.push({
-                                ...firstVerseH[idx],
-                                id: Number(`${section.id}${idx}1`),
-                            });
+                    for (const line of workingLines) {
+                        const t = line.type.toUpperCase();
+                        if (t === "H") {
+                            if (current.h || current.l) { groups.push(current); current = { a: [] }; }
+                            current.h = line;
+                        } else if (t === "M") {
+                            if (current.m || current.l) { groups.push(current); current = { a: [] }; }
+                            current.m = line;
+                        } else if (t === "A") {
+                            if (current.l) { groups.push(current); current = { a: [] }; }
+                            current.a.push(line);
+                        } else if (t === "L") {
+                            current.l = line;
+                            groups.push(current);
+                            current = { a: [] };
                         }
-                        if (showMelody && showMelodyAllVerses && !hasOwnM && firstVerseM[idx]) {
-                            injected.push({
-                                ...firstVerseM[idx],
-                                id: Number(`${section.id}${idx}2`),
-                            });
-                        }
-                        injected.push(lLine);
+                    }
+                    if (current.h || current.m || current.a.length > 0 || current.l) {
+                        groups.push(current);
+                    }
+
+                    const rebuilt: SongLine[] = [];
+                    groups.forEach((grp, idx) => {
+                        const effectiveH =
+                            grp.h ??
+                            (showHarmonyAllVerses && firstVerseH[idx]
+                                ? { ...firstVerseH[idx], id: Number(`${section.id}${idx}1`) }
+                                : undefined);
+
+                        const effectiveM =
+                            grp.m ??
+                            (showMelody && showMelodyAllVerses && firstVerseM[idx]
+                                ? { ...firstVerseM[idx], id: Number(`${section.id}${idx}2`) }
+                                : undefined);
+
+                        if (effectiveH) rebuilt.push(effectiveH);
+                        if (effectiveM) rebuilt.push(effectiveM);
+                        rebuilt.push(...grp.a);
+                        if (grp.l) rebuilt.push(grp.l);
                     });
 
-                    const otherLines = workingLines.filter((l) => {
-                        const t = l.type.toUpperCase();
-                        return t !== "L" && (hasOwnH || t !== "H") && (hasOwnM || t !== "M");
-                    });
-                    workingLines = [...otherLines, ...injected];
+                    workingLines = rebuilt;
                 }
+
 
                 const lines = workingLines.filter((line) => {
                     const type = line.type.toUpperCase();
