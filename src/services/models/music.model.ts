@@ -82,6 +82,7 @@ export interface Song {
   metricId: number;
   capoTasto?: number | null;
   isRepeatVerse: boolean;
+  isStrophic: boolean;
   isActive: boolean;
   authors: Author[];
   categories?: Category[];

@@ -56,6 +56,7 @@ export type Song = {
     slug: string;
     name: string;
     choirId?: number;
+    isStrophic?: boolean;
     tonality?: string;
     capotraste?: number;
     arrangements?: SongArrangementItem[];
@@ -91,6 +92,8 @@ export function SongDetail({
 
     const [showMelody, setShowMelody] = useState(true);
     const [showArrangement, setShowArrangement] = useState(true);
+    const [showHarmonyAllVerses, setShowHarmonyAllVerses] = useState(false);
+    const [showMelodyAllVerses, setShowMelodyAllVerses] = useState(false);
     const [selectedArrangementId, setSelectedArrangementId] = useState<number | "all">("all");
 
     const currentIndex = useMemo(
@@ -110,8 +113,12 @@ export function SongDetail({
     const displayedTonality = song?.tonality ? transposeTonality(song.tonality, transpose) : undefined;
     const soundingTonality = song?.tonality ? transposeTonality(song.tonality, transpose + (capo ?? 0)) : undefined;
 
+    const isStrophicSong = song?.isStrophic ?? true;
+
     useEffect(() => {
         setTranspose(0);
+        setShowHarmonyAllVerses(false);
+        setShowMelodyAllVerses(false);
         const choirMatch =
             song?.arrangements?.find((a) => a.choirId === song?.choirId) ??
             song?.arrangements?.find((a) => a.isDefault) ??
@@ -121,27 +128,59 @@ export function SongDetail({
 
     const filteredSections = useMemo(() => {
         if (!song?.sections) return [];
+
+        let verseCount = 0;
+
         return song.sections
             .map((section) => {
+                const isVerse = section.type.toLowerCase() === "verse";
+                if (isVerse) {
+                    verseCount += 1;
+                }
+
+                const isSubsequentVerse = isStrophicSong && isVerse && verseCount > 1;
                 const sectionLines = Array.isArray(section.lines) ? section.lines : [];
+
                 const lines =
                     mode === "lyrics"
                         ? sectionLines.filter((line) => line.type.toUpperCase() === "L")
                         : sectionLines.filter((line) => {
                             const type = line.type.toUpperCase();
-                            if (type === "M" && !showMelody) return false;
+
+                            if (type === "H" && isSubsequentVerse && !showHarmonyAllVerses) {
+                                return false;
+                            }
+
+                            if (type === "M") {
+                                if (!showMelody) return false;
+                                if (isSubsequentVerse && !showMelodyAllVerses) return false;
+                            }
+
                             if (type === "A") {
                                 if (!showArrangement) return false;
-                                if (selectedArrangementId !== "all" && line.arrangementId !== selectedArrangementId) {
+                                if (
+                                    selectedArrangementId !== "all" &&
+                                    line.arrangementId !== selectedArrangementId
+                                ) {
                                     return false;
                                 }
                             }
                             return true;
                         });
+
                 return { ...section, lines };
             })
             .filter((section) => section.lines.length > 0);
-    }, [song, mode, showMelody, showArrangement, selectedArrangementId]);
+    }, [
+        song,
+        mode,
+        isStrophicSong,
+        showMelody,
+        showArrangement,
+        showHarmonyAllVerses,
+        showMelodyAllVerses,
+        selectedArrangementId,
+    ]);
 
     useEffect(() => {
         document.body.style.overflow = "hidden";
@@ -302,7 +341,7 @@ export function SongDetail({
                 )}
 
                 <div className="choir-song-detail-toolbar">
-                    <div className="choir-song-detail-mode" style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                    <div className="choir-song-detail-mode" style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
                         {mode === "lyrics" ? (
                             <span>Solo letra</span>
                         ) : (
@@ -323,6 +362,26 @@ export function SongDetail({
                                     />
                                     Arreglo (A)
                                 </label>
+                                {isStrophicSong && (
+                                    <>
+                                        <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: "#8c6d23" }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={showHarmonyAllVerses}
+                                                onChange={() => setShowHarmonyAllVerses((v) => !v)}
+                                            />
+                                            Mostrar armonía en todas las estrofas
+                                        </label>
+                                        <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: "#566a72" }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={showMelodyAllVerses}
+                                                onChange={() => setShowMelodyAllVerses((v) => !v)}
+                                            />
+                                            Mostrar melodía en todas las estrofas
+                                        </label>
+                                    </>
+                                )}
                                 {song.arrangements && song.arrangements.length > 0 && showArrangement && (
                                     <select
                                         value={selectedArrangementId}
@@ -497,3 +556,4 @@ export function SongDetail({
 }
 
 export default SongDetail;
+

@@ -9,7 +9,7 @@ export const songsService = {
         `
         id, masterId:master_id, slug, name, chord, tempo,
         metricId:metric_id, capoTasto:capo_tasto,
-        isRepeatVerse:is_repeat_verse, isActive:is_active,
+        isRepeatVerse:is_repeat_verse, isStrophic:is_strophic, isActive:is_active,
         authors ( id, name ),
         categories:song_types ( id, name, parentTypeId:parent_type_id, levelNumber:level_number )
       `,
@@ -36,7 +36,7 @@ export const songsService = {
         `
         id, masterId:master_id, slug, name, chord, tempo,
         metricId:metric_id, capoTasto:capo_tasto,
-        isRepeatVerse:is_repeat_verse, isActive:is_active,
+        isRepeatVerse:is_repeat_verse, isStrophic:is_strophic, isActive:is_active,
         authors ( id, name ),
         categories:song_types ( id, name, parentTypeId:parent_type_id, levelNumber:level_number ),
         arrangements:song_arrangements ( id, songId:song_id, choirId:choir_id, name, description, isDefault:is_default ),
@@ -129,10 +129,20 @@ export const songsService = {
     };
   },
 
-  async saveFullSong(payload: unknown): Promise<number> {
+  async saveFullSong(payload: any): Promise<number> {
     const { data, error } = await supabase.rpc("save_full_song", { payload });
     if (error) throw error;
-    return data as number;
+    const savedId = data as number;
+
+    if (typeof payload?.isStrophic === "boolean") {
+      const { error: updateError } = await supabase
+        .from("songs")
+        .update({ is_strophic: payload.isStrophic })
+        .eq("id", savedId);
+      if (updateError) throw updateError;
+    }
+
+    return savedId;
   },
 
   async deleteSong(id: number) {

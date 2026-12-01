@@ -33,6 +33,7 @@ export function mapSupabaseSongToDetailSong(
     name: raw.name,
     tonality: raw.chord,
     capotraste: raw.capo_tasto ?? undefined,
+    isStrophic: raw.is_strophic ?? true,
     choirId,
     arrangements,
     authors: raw.authors ?? [],

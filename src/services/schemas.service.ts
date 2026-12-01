@@ -63,6 +63,7 @@ export const schemasService = {
       items: (data.playlist_songs || []) as unknown as Playlist["items"],
     };
   },
+
   async getFullSchemaBySlug(slug: string) {
     const { data, error } = await supabase
       .from("playlists")
@@ -83,6 +84,7 @@ export const schemasService = {
             name,
             chord,
             capo_tasto,
+            is_strophic,
             authors ( name ),
             categories:song_types ( id, name ),
             arrangements:song_arrangements ( id, choir_id, name, description, is_default ),
