@@ -31,6 +31,7 @@ export type SongLineVoice = {
     endIndex: number;
     voiceName?: string;
     colorHex?: string;
+    arrangementName?: string | null;
 };
 
 type SongLine = {
@@ -194,43 +195,68 @@ export function SongDetail({
 
     if (!song) return null;
 
-    const renderLyricsWithVoices = (text: string, voices?: SongLineVoice[]) => {
-        if (!voices || voices.length === 0) return text;
-        const sorted = [...voices].sort((a, b) => a.startIndex - b.startIndex);
-        const parts: React.ReactNode[] = [];
-        let cursor = 0;
+    const activeArrangementName =
+        selectedArrangementId !== "all"
+            ? song.arrangements?.find((a) => a.id === selectedArrangementId)?.name
+            : null;
 
-        sorted.forEach((v, idx) => {
-            if (v.startIndex > cursor) {
-                parts.push(<span key={`t-${idx}`}>{text.slice(cursor, v.startIndex)}</span>);
-            }
-            const color = v.colorHex || "#00a8c6";
-            parts.push(
-                <span
-                    key={`v-${idx}`}
-                    style={{
-                        backgroundColor: `${color}22`,
-                        borderBottom: `2px solid ${color}`,
-                        borderRadius: "4px",
-                        padding: "0 3px",
-                        fontWeight: 600,
-                    }}
-                >
-                    {v.voiceName && (
-                        <sup style={{ color, fontSize: "0.65em", fontWeight: 700, marginRight: "2px" }}>
-                            [{v.voiceName}]
-                        </sup>
-                    )}
-                    {text.slice(v.startIndex, v.endIndex)}
-                </span>
-            );
-            cursor = v.endIndex;
+    const renderLyricsWithVoices = (text: string, voices?: SongLineVoice[]) => {
+        const visibleVoices = (voices ?? []).filter(
+            (v) =>
+                !activeArrangementName ||
+                !v.arrangementName ||
+                v.arrangementName === activeArrangementName
+        );
+        if (visibleVoices.length === 0) return text;
+
+        const points = new Set<number>([0, text.length]);
+        visibleVoices.forEach((v) => {
+            points.add(Math.max(0, Math.min(text.length, v.startIndex)));
+            points.add(Math.max(0, Math.min(text.length, v.endIndex)));
         });
 
-        if (cursor < text.length) parts.push(<span key="t-end">{text.slice(cursor)}</span>);
+        const sortedPoints = Array.from(points).sort((a, b) => a - b);
+        const parts: React.ReactNode[] = [];
+
+        for (let i = 0; i < sortedPoints.length - 1; i++) {
+            const start = sortedPoints[i];
+            const end = sortedPoints[i + 1];
+            if (end <= start) continue;
+
+            const activeVoices = visibleVoices.filter(
+                (v) => v.startIndex <= start && v.endIndex >= end
+            );
+
+            if (activeVoices.length === 0) {
+                parts.push(<span key={`t-${i}`}>{text.slice(start, end)}</span>);
+            } else {
+                const names = Array.from(
+                    new Set(activeVoices.map((v) => v.voiceName).filter(Boolean))
+                ).join(" + ");
+                const color = activeVoices[0]?.colorHex || "#00a8c6";
+                parts.push(
+                    <span
+                        key={`v-${i}`}
+                        style={{
+                            backgroundColor: `${color}22`,
+                            borderBottom: `2px solid ${color}`,
+                            borderRadius: "4px",
+                            padding: "0 3px",
+                            fontWeight: 600,
+                        }}
+                    >
+                        {names && (
+                            <sup style={{ color, fontSize: "0.65em", fontWeight: 700, marginRight: "2px" }}>
+                                [{names}]
+                            </sup>
+                        )}
+                        {text.slice(start, end)}
+                    </span>
+                );
+            }
+        }
         return parts;
     };
-
     return (
         <div
             className="choir-song-detail-overlay"
@@ -254,6 +280,7 @@ export function SongDetail({
                         <X size={24} strokeWidth={2} />
                     </button>
                 </header>
+
                 {hasNavigation && (
                     <div className="choir-song-navigation">
                         <button type="button" onClick={() => onNavigate?.(songs[previousIndex], mode)} className="choir-song-navigation-button">

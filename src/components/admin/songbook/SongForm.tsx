@@ -68,7 +68,6 @@ export function SongForm() {
             });
         }
     }, [id]);
-
     const handleImport = () => {
         const parsed = parseRawSongText(rawImportText);
         if (parsed.suggestedChord) setChord(parsed.suggestedChord);
@@ -119,7 +118,6 @@ export function SongForm() {
             a => String(a.id ?? a.tempId) === activeArrangementKey
         );
 
-        // Si se agrega una línea de arreglo y aún no hay versión creada, se crea una automáticamente
         if (typeDetailId === 4 && !selectedArr) {
             const tempId = crypto.randomUUID();
             selectedArr = {
@@ -192,14 +190,28 @@ export function SongForm() {
         setVoicePicker({ key, sIdx, dIdx, start, end, selectedText: text.slice(start, end) });
     };
 
-    const applyVoiceToSelection = (voicePartId: number, choirId: number | null) => {
+    const applyVoicesToSelection = (
+        selections: { voicePartId: number; choirId: number | null; arrangementName: string }[]
+    ) => {
         if (!voicePicker) return;
         const { sIdx, dIdx, start, end } = voicePicker;
         setSections(prev => prev.map((sec, i) =>
             i === sIdx ? {
                 ...sec,
                 details: sec.details.map((d, j) =>
-                    j === dIdx ? { ...d, voices: [...(d.voices ?? []), { voicePartId, choirId, startIndex: start, endIndex: end }] } : d
+                    j === dIdx ? {
+                        ...d,
+                        voices: [
+                            ...(d.voices ?? []),
+                            ...selections.map(sel => ({
+                                voicePartId: sel.voicePartId,
+                                choirId: sel.choirId,
+                                arrangementName: sel.arrangementName,
+                                startIndex: start,
+                                endIndex: end
+                            }))
+                        ]
+                    } : d
                 )
             } : sec
         ));
@@ -343,7 +355,7 @@ export function SongForm() {
                                 const key = String(arr.id ?? arr.tempId ?? "");
                                 return (
                                     <div key={key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-emerald-800" title="Arreglo activo al agregar nuevas líneas (A)">
+                                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-emerald-800">
                                             <input
                                                 type="radio"
                                                 name="activeArrangement"
@@ -429,9 +441,9 @@ export function SongForm() {
                                             <div key={dIdx} className="space-y-1.5">
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className={`w-8 rounded-lg py-1.5 text-center text-xs font-extrabold ${det.typeDetailId === 1 ? "bg-[#00a8c6]/15 text-[#008da5]" :
-                                                        det.typeDetailId === 2 ? "bg-purple-100 text-purple-700" :
-                                                            det.typeDetailId === 4 ? "bg-emerald-100 text-emerald-700" :
-                                                                "bg-slate-100 text-slate-700"
+                                                            det.typeDetailId === 2 ? "bg-purple-100 text-purple-700" :
+                                                                det.typeDetailId === 4 ? "bg-emerald-100 text-emerald-700" :
+                                                                    "bg-slate-100 text-slate-700"
                                                         }`}>
                                                         {det.typeDetailId === 1 ? "H" : det.typeDetailId === 2 ? "M" : det.typeDetailId === 4 ? "A" : "L"}
                                                     </span>
@@ -476,7 +488,6 @@ export function SongForm() {
                                                         <Trash2 size={14} />
                                                     </button>
                                                 </div>
-
                                                 {voiceError[key] && <p className="pl-10 text-xs font-medium text-amber-700">{voiceError[key]}</p>}
                                                 {det.voices && det.voices.length > 0 && (
                                                     <div className="flex flex-wrap gap-1.5 pl-10">
@@ -485,6 +496,7 @@ export function SongForm() {
                                                             const ch = parishData.choirs.find((c) => c.choirId === v.choirId);
                                                             return (
                                                                 <span key={vIdx} className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: `${vp?.colorHex || "#00a8c6"}20`, color: vp?.colorHex || "#008da5" }}>
+                                                                    {v.arrangementName ? `[${v.arrangementName}] ` : ""}
                                                                     {vp?.name || "Voz"}{ch ? ` (${ch.choirName})` : ""}: "{det.songText.slice(v.startIndex, v.endIndex)}"
                                                                     <button type="button" onClick={() => removeVoiceTag(sIdx, dIdx, vIdx)} className="ml-1 hover:opacity-70">×</button>
                                                                 </span>
@@ -496,7 +508,15 @@ export function SongForm() {
                                                     <VoiceAssigner
                                                         selectedText={voicePicker.selectedText}
                                                         voices={catalogs.voices}
-                                                        onSelectVoice={applyVoiceToSelection}
+                                                        existingArrangements={Array.from(
+                                                            new Set([
+                                                                ...arrangements.map(a => a.name),
+                                                                ...sections.flatMap(s =>
+                                                                    s.details.flatMap(d => (d.voices ?? []).map((v: any) => v.arrangementName).filter(Boolean))
+                                                                )
+                                                            ])
+                                                        )}
+                                                        onSelectVoices={applyVoicesToSelection}
                                                         onVoiceCreated={(nv) => setCatalogs((prev: any) => ({ ...prev, voices: [...prev.voices, nv] }))}
                                                         onClose={() => setVoicePicker(null)}
                                                     />
@@ -578,4 +598,3 @@ export function SongForm() {
 }
 
 export default SongForm;
-

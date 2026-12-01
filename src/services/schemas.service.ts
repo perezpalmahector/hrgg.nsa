@@ -63,7 +63,6 @@ export const schemasService = {
       items: (data.playlist_songs || []) as unknown as Playlist["items"],
     };
   },
-
   async getFullSchemaBySlug(slug: string) {
     const { data, error } = await supabase
       .from("playlists")

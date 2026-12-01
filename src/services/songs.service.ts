@@ -58,6 +58,7 @@ export const songsService = {
               id,
               voicePartId:voice_part_id,
               choirId:choir_id,
+              arrangementName:arrangement_name,
               startIndex:start_index,
               endIndex:end_index,
               notes,

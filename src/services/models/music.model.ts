@@ -21,6 +21,7 @@ export interface DetailVoice {
   id?: number;
   voicePartId: number;
   choirId?: number | null;
+  arrangementName?: string | null;
   voicePart?: VoicePart;
   startIndex: number;
   endIndex: number;

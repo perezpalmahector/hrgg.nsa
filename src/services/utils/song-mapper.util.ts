@@ -71,6 +71,7 @@ export function mapSupabaseSongToDetailSong(
               endIndex: v.end_index,
               voiceName: v.voicePart?.name,
               colorHex: v.voicePart?.color_hex,
+              arrangementName: v.arrangement_name ?? null,
             })),
         })),
     })),

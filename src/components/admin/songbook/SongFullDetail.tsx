@@ -36,27 +36,42 @@ export function SongFullDetail() {
     }, [id]);
 
     const buildSegments = (fullText: string, voices: any[]) => {
-        const sorted = [...voices].sort((a, b) => a.startIndex - b.startIndex);
-        const segments: any[] = [];
-        let cursor = 0;
+        if (!voices || voices.length === 0) return [{ text: fullText }];
 
-        for (const v of sorted) {
-            if (v.startIndex > cursor) {
-                segments.push({ text: fullText.slice(cursor, v.startIndex) });
+        const points = new Set<number>([0, fullText.length]);
+        voices.forEach((v) => {
+            points.add(Math.max(0, Math.min(fullText.length, v.startIndex)));
+            points.add(Math.max(0, Math.min(fullText.length, v.endIndex)));
+        });
+
+        const sortedPoints = Array.from(points).sort((a, b) => a - b);
+        const segments: any[] = [];
+
+        for (let i = 0; i < sortedPoints.length - 1; i++) {
+            const start = sortedPoints[i];
+            const end = sortedPoints[i + 1];
+            if (end <= start) continue;
+
+            const activeVoices = voices.filter(
+                (v) => v.startIndex <= start && v.endIndex >= end
+            );
+
+            if (activeVoices.length === 0) {
+                segments.push({ text: fullText.slice(start, end) });
+            } else {
+                const names = Array.from(
+                    new Set(activeVoices.map((v) => v.voicePart?.name).filter(Boolean))
+                );
+                const firstColor = activeVoices[0]?.voicePart?.colorHex || "#00a8c6";
+                segments.push({
+                    text: fullText.slice(start, end),
+                    voiceName: names.join(" + "),
+                    colorHex: firstColor,
+                });
             }
-            segments.push({
-                text: fullText.slice(v.startIndex, v.endIndex),
-                voiceName: v.voicePart?.name,
-                colorHex: v.voicePart?.colorHex || "#00a8c6"
-            });
-            cursor = v.endIndex;
-        }
-        if (cursor < fullText.length) {
-            segments.push({ text: fullText.slice(cursor) });
         }
         return segments;
     };
-
     if (!song) {
         return (
             <main className="min-h-[75vh] bg-slate-50 py-12 pt-28 text-center text-sm text-slate-400">
@@ -64,6 +79,11 @@ export function SongFullDetail() {
             </main>
         );
     }
+
+    const activeArrangementName =
+        selectedArrangementId !== "all"
+            ? song.arrangements?.find(a => a.id === selectedArrangementId)?.name
+            : null;
 
     return (
         <main className="min-h-[75vh] bg-slate-50 py-8 pt-24">
@@ -180,71 +200,6 @@ export function SongFullDetail() {
                         <span className="font-semibold text-slate-800">Letra (L)</span>
                     </label>
                 </div>
-                {versions.length > 1 && (
-                    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs shadow-xs">
-                        <span className="font-bold uppercase tracking-wider text-slate-500">Versiones:</span>
-                        {versions.map(v => (
-                            <Link
-                                key={v.id}
-                                to={`/song/${v.id}`}
-                                className={`rounded-xl px-3 py-1.5 font-semibold transition ${v.id === song.id
-                                    ? "bg-[#00a8c6] text-white"
-                                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                    }`}
-                            >
-                                {v.name} ({v.chord})
-                            </Link>
-                        ))}
-                    </div>
-                )}
-
-                {song.arrangements && song.arrangements.length > 0 && (
-                    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200 bg-white p-3.5 text-xs shadow-xs">
-                        <span className="font-bold uppercase tracking-wider text-emerald-700">Versión de Arreglo:</span>
-                        <button
-                            type="button"
-                            onClick={() => setSelectedArrangementId("all")}
-                            className={`rounded-xl px-3 py-1.5 font-semibold transition ${selectedArrangementId === "all"
-                                ? "bg-emerald-600 text-white"
-                                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                }`}
-                        >
-                            Todos
-                        </button>
-                        {song.arrangements.map(arr => (
-                            <button
-                                key={arr.id}
-                                type="button"
-                                onClick={() => setSelectedArrangementId(arr.id!)}
-                                className={`rounded-xl px-3 py-1.5 font-semibold transition ${selectedArrangementId === arr.id
-                                    ? "bg-emerald-600 text-white"
-                                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                    }`}
-                            >
-                                {arr.name}
-                            </button>
-                        ))}
-                    </div>
-                )}
-
-                <div className="mb-6 flex flex-wrap gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-xs">
-                    <label className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" checked={showH} onChange={() => setShowH(!showH)} className="accent-[#00a8c6]" />
-                        <span className="font-semibold text-[#008da5]">Acordes (H)</span>
-                    </label>
-                    <label className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" checked={showM} onChange={() => setShowM(!showM)} className="accent-purple-600" />
-                        <span className="font-semibold text-purple-700">Melodía (M)</span>
-                    </label>
-                    <label className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" checked={showA} onChange={() => setShowA(!showA)} className="accent-emerald-600" />
-                        <span className="font-semibold text-emerald-700">Arreglos (A)</span>
-                    </label>
-                    <label className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" checked={showL} onChange={() => setShowL(!showL)} className="accent-slate-800" />
-                        <span className="font-semibold text-slate-800">Letra (L)</span>
-                    </label>
-                </div>
                 <div className="space-y-4">
                     {song.sections?.map(sec => (
                         <div
@@ -270,6 +225,13 @@ export function SongFullDetail() {
                                         ? song.arrangements?.find(a => a.id === det.arrangementId)?.name
                                         : null;
 
+                                    const filteredVoices = (det.voices ?? []).filter(
+                                        (v: any) =>
+                                            !activeArrangementName ||
+                                            !v.arrangementName ||
+                                            v.arrangementName === activeArrangementName
+                                    );
+
                                     return (
                                         <div
                                             key={det.id}
@@ -287,8 +249,8 @@ export function SongFullDetail() {
                                                     {arrBadge}
                                                 </span>
                                             )}
-                                            {det.typeDetailId === 3 && det.voices?.length ? (
-                                                buildSegments(det.songText, det.voices).map((seg, i) =>
+                                            {det.typeDetailId === 3 && filteredVoices.length ? (
+                                                buildSegments(det.songText, filteredVoices).map((seg, i) =>
                                                     seg.voiceName ? (
                                                         <span
                                                             key={i}
