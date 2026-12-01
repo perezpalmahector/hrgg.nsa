@@ -9,7 +9,8 @@ export const songsService = {
         `
         id, masterId:master_id, slug, name, chord, tempo,
         metricId:metric_id, capoTasto:capo_tasto,
-        isRepeatVerse:is_repeat_verse, isStrophic:is_strophic, isActive:is_active,
+        isRepeatVerse:is_repeat_verse, isStrophic:is_strophic,
+        melodyNoteDuration:melody_note_duration, isActive:is_active,
         authors ( id, name ),
         categories:song_types ( id, name, parentTypeId:parent_type_id, levelNumber:level_number )
       `,
@@ -36,7 +37,8 @@ export const songsService = {
         `
         id, masterId:master_id, slug, name, chord, tempo,
         metricId:metric_id, capoTasto:capo_tasto,
-        isRepeatVerse:is_repeat_verse, isStrophic:is_strophic, isActive:is_active,
+        isRepeatVerse:is_repeat_verse, isStrophic:is_strophic,
+        melodyNoteDuration:melody_note_duration, isActive:is_active,
         authors ( id, name ),
         categories:song_types ( id, name, parentTypeId:parent_type_id, levelNumber:level_number ),
         arrangements:song_arrangements ( id, songId:song_id, choirId:choir_id, name, description, isDefault:is_default ),
@@ -54,6 +56,7 @@ export const songsService = {
             arrangementId:arrangement_id,
             lineOrder:line_order,
             songText:song_text,
+            noteDurations:note_durations,
             voices:song_detail_voices (
               id,
               voicePartId:voice_part_id,
@@ -134,12 +137,56 @@ export const songsService = {
     if (error) throw error;
     const savedId = data as number;
 
+    const updateFields: Record<string, unknown> = {};
     if (typeof payload?.isStrophic === "boolean") {
+      updateFields.is_strophic = payload.isStrophic;
+    }
+    if (typeof payload?.melodyNoteDuration === "number") {
+      updateFields.melody_note_duration = payload.melodyNoteDuration;
+    }
+    if (Object.keys(updateFields).length > 0) {
       const { error: updateError } = await supabase
         .from("songs")
-        .update({ is_strophic: payload.isStrophic })
+        .update(updateFields)
         .eq("id", savedId);
       if (updateError) throw updateError;
+    }
+
+    const melodyDurationsMap = new Map<string, number[] | null>();
+    (payload?.sections ?? []).forEach((sec: any, sIdx: number) => {
+      (sec.details ?? []).forEach((det: any, dIdx: number) => {
+        if (det.typeDetailId === 2) {
+          melodyDurationsMap.set(
+            `${sIdx + 1}-${dIdx + 1}`,
+            Array.isArray(det.noteDurations) && det.noteDurations.length > 0
+              ? det.noteDurations
+              : null,
+          );
+        }
+      });
+    });
+
+    if (melodyDurationsMap.size > 0) {
+      const { data: savedSections } = await supabase
+        .from("song_sections")
+        .select(
+          "section_order, details:song_details ( id, type_detail_id, line_order )",
+        )
+        .eq("song_id", savedId);
+
+      for (const sec of savedSections ?? []) {
+        for (const det of sec.details ?? []) {
+          if (det.type_detail_id === 2) {
+            const key = `${sec.section_order}-${det.line_order}`;
+            if (melodyDurationsMap.has(key)) {
+              await supabase
+                .from("song_details")
+                .update({ note_durations: melodyDurationsMap.get(key) })
+                .eq("id", det.id);
+            }
+          }
+        }
+      }
     }
 
     return savedId;

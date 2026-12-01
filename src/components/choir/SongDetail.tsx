@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { transposeText, transposeTonality } from "@/services/utils/music-transpose.util";
+import {
+    extractMelodyNotes,
+    playMelodyLine,
+    playSingleMelodyNote,
+} from "@/services/utils/melody-player.util";
 
 type SongLink = { linkId: number; platformName: string; linkUrl: string };
 type SongAuthor = { name: string };
@@ -40,6 +45,7 @@ type SongLine = {
     arrangementId?: number | null;
     order: number;
     text: string;
+    noteDurations?: number[] | null;
     voices?: SongLineVoice[];
 };
 
@@ -57,6 +63,7 @@ export type Song = {
     name: string;
     choirId?: number;
     isStrophic?: boolean;
+    melodyNoteDuration?: number;
     tonality?: string;
     capotraste?: number;
     arrangements?: SongArrangementItem[];
@@ -85,6 +92,7 @@ export function SongDetail({
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const animationRef = useRef<number | null>(null);
     const lastTimeRef = useRef<number | null>(null);
+    const stopMelodyRef = useRef<(() => void) | null>(null);
 
     const [isAutoScrolling, setIsAutoScrolling] = useState(false);
     const [speed, setSpeed] = useState(20);
@@ -95,6 +103,13 @@ export function SongDetail({
     const [showHarmonyAllVerses, setShowHarmonyAllVerses] = useState(false);
     const [showMelodyAllVerses, setShowMelodyAllVerses] = useState(false);
     const [selectedArrangementId, setSelectedArrangementId] = useState<number | "all">("all");
+
+    const [playingLineId, setPlayingLineId] = useState<number | null>(null);
+    const [stepNoteState, setStepNoteState] = useState<{
+        lineId: number;
+        index: number;
+        label: string;
+    } | null>(null);
 
     const currentIndex = useMemo(
         () => (song ? songs.findIndex((item) => item.id === song.id || item.slug === song.slug) : -1),
@@ -116,6 +131,9 @@ export function SongDetail({
     const isStrophicSong = song?.isStrophic ?? true;
 
     useEffect(() => {
+        stopMelodyRef.current?.();
+        setPlayingLineId(null);
+        setStepNoteState(null);
         setTranspose(0);
         setShowHarmonyAllVerses(false);
         setShowMelodyAllVerses(false);
@@ -126,47 +144,76 @@ export function SongDetail({
         setSelectedArrangementId(choirMatch ? choirMatch.id : "all");
     }, [song?.id, song?.choirId]);
 
+    useEffect(() => {
+        return () => {
+            stopMelodyRef.current?.();
+        };
+    }, []);
     const filteredSections = useMemo(() => {
         if (!song?.sections) return [];
 
-        let verseCount = 0;
+        const verses = song.sections.filter((s) => s.type.toLowerCase() === "verse");
+        const firstVerse = verses[0];
+        const firstVerseH = (firstVerse?.lines ?? []).filter((l) => l.type.toUpperCase() === "H");
+        const firstVerseM = (firstVerse?.lines ?? []).filter((l) => l.type.toUpperCase() === "M");
+
+        let verseIndex = -1;
 
         return song.sections
             .map((section) => {
                 const isVerse = section.type.toLowerCase() === "verse";
-                if (isVerse) {
-                    verseCount += 1;
+                if (isVerse) verseIndex += 1;
+
+                const rawLines = Array.isArray(section.lines) ? section.lines : [];
+
+                if (mode === "lyrics") {
+                    return {
+                        ...section,
+                        lines: rawLines.filter((line) => line.type.toUpperCase() === "L"),
+                    };
                 }
 
-                const isSubsequentVerse = isStrophicSong && isVerse && verseCount > 1;
-                const sectionLines = Array.isArray(section.lines) ? section.lines : [];
+                let workingLines = [...rawLines];
+                if (isStrophicSong && isVerse && verseIndex > 0) {
+                    const hasOwnH = workingLines.some((l) => l.type.toUpperCase() === "H");
+                    const hasOwnM = workingLines.some((l) => l.type.toUpperCase() === "M");
+                    const lyricLines = workingLines.filter((l) => l.type.toUpperCase() === "L");
 
-                const lines =
-                    mode === "lyrics"
-                        ? sectionLines.filter((line) => line.type.toUpperCase() === "L")
-                        : sectionLines.filter((line) => {
-                            const type = line.type.toUpperCase();
+                    const injected: SongLine[] = [];
+                    lyricLines.forEach((lLine, idx) => {
+                        if (showHarmonyAllVerses && !hasOwnH && firstVerseH[idx]) {
+                            injected.push({
+                                ...firstVerseH[idx],
+                                id: Number(`${section.id}${idx}1`),
+                            });
+                        }
+                        if (showMelody && showMelodyAllVerses && !hasOwnM && firstVerseM[idx]) {
+                            injected.push({
+                                ...firstVerseM[idx],
+                                id: Number(`${section.id}${idx}2`),
+                            });
+                        }
+                        injected.push(lLine);
+                    });
 
-                            if (type === "H" && isSubsequentVerse && !showHarmonyAllVerses) {
-                                return false;
-                            }
+                    const otherLines = workingLines.filter((l) => {
+                        const t = l.type.toUpperCase();
+                        return t !== "L" && (hasOwnH || t !== "H") && (hasOwnM || t !== "M");
+                    });
+                    workingLines = [...otherLines, ...injected];
+                }
 
-                            if (type === "M") {
-                                if (!showMelody) return false;
-                                if (isSubsequentVerse && !showMelodyAllVerses) return false;
-                            }
-
-                            if (type === "A") {
-                                if (!showArrangement) return false;
-                                if (
-                                    selectedArrangementId !== "all" &&
-                                    line.arrangementId !== selectedArrangementId
-                                ) {
-                                    return false;
-                                }
-                            }
-                            return true;
-                        });
+                const lines = workingLines.filter((line) => {
+                    const type = line.type.toUpperCase();
+                    if (type === "M" && !showMelody) return false;
+                    if (type === "A") {
+                        if (!showArrangement) return false;
+                        if (selectedArrangementId !== "all" && line.arrangementId !== selectedArrangementId) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
 
                 return { ...section, lines };
             })
@@ -240,6 +287,7 @@ export function SongDetail({
         selectedArrangementId !== "all"
             ? song.arrangements?.find((a) => a.id === selectedArrangementId)?.name
             : null;
+
     const renderLyricsWithVoices = (text: string, voices?: SongLineVoice[]) => {
         const visibleVoices = (voices ?? []).filter(
             (v) =>
@@ -301,7 +349,6 @@ export function SongDetail({
         }
         return parts;
     };
-
     return (
         <div
             className="choir-song-detail-overlay"
@@ -370,7 +417,7 @@ export function SongDetail({
                                                 checked={showHarmonyAllVerses}
                                                 onChange={() => setShowHarmonyAllVerses((v) => !v)}
                                             />
-                                            Mostrar armonía en todas las estrofas
+                                            Armonía en todas las estrofas
                                         </label>
                                         <label style={{ display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: "#566a72" }}>
                                             <input
@@ -378,7 +425,7 @@ export function SongDetail({
                                                 checked={showMelodyAllVerses}
                                                 onChange={() => setShowMelodyAllVerses((v) => !v)}
                                             />
-                                            Mostrar melodía en todas las estrofas
+                                            Melodía en todas las estrofas
                                         </label>
                                     </>
                                 )}
@@ -439,27 +486,11 @@ export function SongDetail({
                                         <span>Tonalidad</span>
                                         <strong>{displayedTonality}</strong>
                                         <div className="choir-song-transpose">
-                                            <button
-                                                type="button"
-                                                onClick={() => setTranspose((v) => v - 1)}
-                                                title="Bajar medio tono"
-                                            >
-                                                -½
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setTranspose(0)}
-                                                title="Restablecer tonalidad original"
-                                            >
+                                            <button type="button" onClick={() => setTranspose((v) => v - 1)} title="Bajar medio tono">-½</button>
+                                            <button type="button" onClick={() => setTranspose(0)} title="Restablecer tonalidad original">
                                                 {transpose > 0 ? `+${transpose}` : transpose}
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setTranspose((v) => v + 1)}
-                                                title="Subir medio tono"
-                                            >
-                                                +½
-                                            </button>
+                                            <button type="button" onClick={() => setTranspose((v) => v + 1)} title="Subir medio tono">+½</button>
                                         </div>
                                     </div>
                                 )}
@@ -480,13 +511,7 @@ export function SongDetail({
                             {song.songlinks && song.songlinks.length > 0 && (
                                 <div className="choir-song-links">
                                     {song.songlinks.map((link) => (
-                                        <a
-                                            key={link.linkId}
-                                            href={link.linkUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="choir-song-link"
-                                        >
+                                        <a key={link.linkId} href={link.linkUrl} target="_blank" rel="noopener noreferrer" className="choir-song-link">
                                             <ExternalLink size={16} />
                                             <span>{link.platformName}</span>
                                         </a>
@@ -503,6 +528,7 @@ export function SongDetail({
                                     {section.lines.map((line) => {
                                         const upperType = line.type.toUpperCase();
                                         const isLyricsLine = upperType === "L";
+                                        const isMelodyLine = upperType === "M";
                                         const isArrangementLine = upperType === "A";
                                         const displayedText = isLyricsLine
                                             ? line.text
@@ -513,16 +539,90 @@ export function SongDetail({
                                                 ? song.arrangements?.find((a) => a.id === line.arrangementId)?.name
                                                 : null;
 
+                                        const isPlayingThisLine = playingLineId === line.id;
+                                        const defaultDur = song.melodyNoteDuration ?? 0.3;
+
+                                        const handlePlayFullLine = () => {
+                                            stopMelodyRef.current?.();
+                                            setStepNoteState(null);
+                                            if (isPlayingThisLine) {
+                                                setPlayingLineId(null);
+                                                return;
+                                            }
+                                            setPlayingLineId(line.id);
+                                            stopMelodyRef.current = playMelodyLine(
+                                                displayedText,
+                                                line.noteDurations,
+                                                defaultDur,
+                                                () => setPlayingLineId(null)
+                                            );
+                                        };
+
+                                        const handlePlayStepNote = () => {
+                                            stopMelodyRef.current?.();
+                                            setPlayingLineId(null);
+                                            const notes = extractMelodyNotes(displayedText);
+                                            if (notes.length === 0) return;
+
+                                            const nextIdx =
+                                                stepNoteState?.lineId === line.id
+                                                    ? (stepNoteState.index + 1) % notes.length
+                                                    : 0;
+                                            const noteToken = notes[nextIdx];
+                                            const dur = line.noteDurations?.[nextIdx] ?? defaultDur;
+
+                                            playSingleMelodyNote(noteToken, dur);
+                                            setStepNoteState({
+                                                lineId: line.id,
+                                                index: nextIdx,
+                                                label: `${nextIdx + 1}/${notes.length} ${noteToken}`,
+                                            });
+                                        };
+
                                         return (
                                             <div
                                                 key={line.id}
                                                 className={`choir-song-line choir-song-line-${line.type.toLowerCase()}`}
-                                                style={
-                                                    isArrangementLine
-                                                        ? { color: "#047857", fontWeight: 600 }
-                                                        : undefined
-                                                }
+                                                style={isArrangementLine ? { color: "#047857", fontWeight: 600 } : undefined}
                                             >
+                                                {isMelodyLine && (
+                                                    <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginRight: "6px", fontFamily: "sans-serif" }}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={handlePlayFullLine}
+                                                            title={isPlayingThisLine ? "Detener línea" : "Reproducir línea de melodía"}
+                                                            style={{
+                                                                padding: "1px 6px",
+                                                                borderRadius: "5px",
+                                                                border: "1px solid #cbd5e1",
+                                                                backgroundColor: isPlayingThisLine ? "#00a8c6" : "#f8fafc",
+                                                                color: isPlayingThisLine ? "#ffffff" : "#008da9",
+                                                                fontSize: "0.72em",
+                                                                fontWeight: 700,
+                                                                cursor: "pointer",
+                                                            }}
+                                                        >
+                                                            {isPlayingThisLine ? "■" : "▶"}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={handlePlayStepNote}
+                                                            title="Reproducir nota por nota"
+                                                            style={{
+                                                                padding: "1px 6px",
+                                                                borderRadius: "5px",
+                                                                border: "1px solid #cbd5e1",
+                                                                backgroundColor: stepNoteState?.lineId === line.id ? "#e0f2fe" : "#f8fafc",
+                                                                color: "#0369a1",
+                                                                fontSize: "0.72em",
+                                                                fontWeight: 700,
+                                                                cursor: "pointer",
+                                                            }}
+                                                        >
+                                                            ⏭{stepNoteState?.lineId === line.id ? ` ${stepNoteState.label}` : ""}
+                                                        </button>
+                                                    </span>
+                                                )}
                                                 {arrangementName && (
                                                     <span
                                                         style={{
@@ -556,4 +656,3 @@ export function SongDetail({
 }
 
 export default SongDetail;
-

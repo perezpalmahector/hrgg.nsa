@@ -5,6 +5,11 @@ import { songsService } from "@/services/songs.service";
 import { supabase } from "@/services/supabaseClient";
 import { parishData } from "@/services/parishData";
 import { parseRawSongText } from "@/services/utils/song-parser.util";
+import {
+    extractMelodyNotes,
+    playMelodyLine,
+    playSingleMelodyNote,
+} from "@/services/utils/melody-player.util";
 import { VoiceAssigner } from "./VoiceAssigner";
 import type { SongSection, SongTab, SongLink, SongArrangement } from "@/services/models/music.model";
 
@@ -21,6 +26,7 @@ export function SongForm() {
     const [capoTasto, setCapoTasto] = useState<number | "">("");
     const [isRepeatVerse, setIsRepeatVerse] = useState(false);
     const [isStrophic, setIsStrophic] = useState(true);
+    const [melodyNoteDuration, setMelodyNoteDuration] = useState<number>(0.3);
     const [masterId, setMasterId] = useState<number | null>(null);
 
     const [selectedAuthorIds, setSelectedAuthorIds] = useState<number[]>([]);
@@ -46,6 +52,10 @@ export function SongForm() {
     const [rawImportText, setRawImportText] = useState("");
     const [loading, setLoading] = useState(false);
 
+    const [playingMelodyKey, setPlayingMelodyKey] = useState<string | null>(null);
+    const [stepMelodyState, setStepMelodyState] = useState<{ key: string; index: number } | null>(null);
+    const stopMelodyRef = useRef<(() => void) | null>(null);
+
     const [voicePicker, setVoicePicker] = useState<{
         key: string; sIdx: number; dIdx: number; start: number; end: number; selectedText: string;
     } | null>(null);
@@ -63,13 +73,14 @@ export function SongForm() {
                 setCapoTasto(song.capoTasto ?? "");
                 setIsRepeatVerse(song.isRepeatVerse);
                 setIsStrophic(song.isStrophic ?? song.is_strophic ?? true);
+                setMelodyNoteDuration(Number(song.melodyNoteDuration ?? song.melody_note_duration ?? 0.3));
                 setMasterId(song.masterId ?? null);
                 setSelectedAuthorIds(song.authors.map((a: any) => a.id!));
                 setSelectedCategoryIds((song.categories ?? []).map((c: any) => c.id));
                 const loadedArrs = song.arrangements ?? [];
                 setArrangements(loadedArrs);
                 if (loadedArrs.length > 0) {
-                    setActiveArrangementKey(String(loadedArrs[0].id ?? loadedArrs[0].tempId ?? ""));
+                    setActiveArrangementKey(String(loadedArrs.id ?? loadedArrs.tempId ?? ""));
                 }
                 setSections(song.sections ?? []);
                 setTabs(song.tabs ?? []);
@@ -77,7 +88,6 @@ export function SongForm() {
             });
         }
     }, [id]);
-
     const handleAddExistingAuthor = () => {
         if (authorToAddId === "") return;
         const numId = Number(authorToAddId);
@@ -149,6 +159,7 @@ export function SongForm() {
             setEditingAuthorId(null);
         }
     };
+
     const handleImport = () => {
         const parsed = parseRawSongText(rawImportText);
         if (parsed.suggestedChord) setChord(parsed.suggestedChord);
@@ -156,7 +167,6 @@ export function SongForm() {
         setShowImporter(false);
         setRawImportText("");
     };
-
     const addArrangement = () => {
         const tempId = crypto.randomUUID();
         setArrangements(prev => [
@@ -194,6 +204,59 @@ export function SongForm() {
         ]);
     };
 
+    const splitSectionFromLine = (sIdx: number, dIdx: number, newTypeSectionId: number) => {
+        setSections(prev => {
+            const currentSec = prev[sIdx];
+            if (!currentSec) return prev;
+
+            const stayDetails = currentSec.details.slice(0, dIdx);
+            const movedDetails = currentSec.details.slice(dIdx);
+            if (movedDetails.length === 0) return prev;
+
+            const updatedCurrent = { ...currentSec, details: stayDetails };
+            const newSection: SongSection = {
+                typeSectionId: newTypeSectionId,
+                sectionNumber: prev.length + 1,
+                sectionOrder: sIdx + 2,
+                details: movedDetails,
+            };
+
+            const copy = [...prev];
+            copy.splice(sIdx, 1, updatedCurrent, newSection);
+            return copy.map((sec, idx) => ({ ...sec, sectionOrder: idx + 1 }));
+        });
+    };
+
+    const updateMelodyNoteDurationAt = (
+        sIdx: number,
+        dIdx: number,
+        noteIdx: number,
+        delta: number,
+        totalNotes: number
+    ) => {
+        setSections(prev =>
+            prev.map((sec, i) => {
+                if (i !== sIdx) return sec;
+                return {
+                    ...sec,
+                    details: sec.details.map((d, j) => {
+                        if (j !== dIdx) return d;
+                        const currentArr = Array.from({ length: totalNotes }, (_, idx) =>
+                            typeof d.noteDurations?.[idx] === "number"
+                                ? d.noteDurations[idx]
+                                : melodyNoteDuration
+                        );
+                        const nextVal = Math.max(
+                            0.05,
+                            Math.min(3.0, Number((currentArr[noteIdx] + delta).toFixed(2)))
+                        );
+                        currentArr[noteIdx] = nextVal;
+                        return { ...d, noteDurations: currentArr };
+                    }),
+                };
+            })
+        );
+    };
     const addDetail = (sIdx: number, typeDetailId: 1 | 2 | 3 | 4) => {
         let selectedArr = arrangements.find(
             a => String(a.id ?? a.tempId) === activeArrangementKey
@@ -329,6 +392,7 @@ export function SongForm() {
                 capoTasto: capoTasto === "" ? null : Number(capoTasto),
                 isRepeatVerse,
                 isStrophic,
+                melodyNoteDuration,
                 authorIds: selectedAuthorIds,
                 categoryIds: selectedCategoryIds,
                 arrangements,
@@ -409,7 +473,11 @@ export function SongForm() {
                         <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Capotraste</label>
                         <input type="number" value={capoTasto} onChange={e => setCapoTasto(e.target.value ? Number(e.target.value) : "")} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm" />
                     </div>
-                    <div className="flex flex-col justify-center gap-2 pt-2">
+                    <div>
+                        <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Duración nota melodía (seg)</label>
+                        <input type="number" step="0.05" min="0.05" max="3" value={melodyNoteDuration} onChange={e => setMelodyNoteDuration(Math.max(0.05, Number(e.target.value) || 0.3))} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-6 pt-2 md:col-span-4">
                         <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
                             <input type="checkbox" checked={isRepeatVerse} onChange={e => setIsRepeatVerse(e.target.checked)} className="accent-[#00a8c6]" />
                             Repetir Coro tras estrofa
@@ -420,7 +488,6 @@ export function SongForm() {
                         </label>
                     </div>
                 </div>
-
                 <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                     <div className="mb-3 flex items-center gap-2">
                         <UserPlus size={16} className="text-[#008da5]" />
@@ -468,24 +535,17 @@ export function SongForm() {
                         </div>
                     </div>
                 </div>
-                {/* Versiones de Arreglos */}
+
                 <div className="mb-6 rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <Layers size={16} className="text-emerald-600" />
-                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                                Versiones de Arreglos ({arrangements.length})
-                            </span>
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">Versiones de Arreglos ({arrangements.length})</span>
                         </div>
-                        <button type="button" onClick={addArrangement} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">
-                            <Plus size={14} /> Nueva Versión de Arreglo
-                        </button>
+                        <button type="button" onClick={addArrangement} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"><Plus size={14} /> Nueva Versión de Arreglo</button>
                     </div>
-
                     {arrangements.length === 0 ? (
-                        <p className="text-xs text-slate-500">
-                            Crea una versión de arreglo para añadir líneas de arreglo (A) independientes de la melodía (M).
-                        </p>
+                        <p className="text-xs text-slate-500">Crea una versión de arreglo para añadir líneas de arreglo (A) independientes de la melodía (M).</p>
                     ) : (
                         <div className="space-y-2">
                             {arrangements.map((arr, idx) => {
@@ -493,8 +553,7 @@ export function SongForm() {
                                 return (
                                     <div key={key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                                         <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-emerald-800">
-                                            <input type="radio" name="activeArrangement" checked={activeArrangementKey === key} onChange={() => setActiveArrangementKey(key)} className="accent-emerald-600" />
-                                            Activa
+                                            <input type="radio" name="activeArrangement" checked={activeArrangementKey === key} onChange={() => setActiveArrangementKey(key)} className="accent-emerald-600" /> Activa
                                         </label>
                                         <input value={arr.name} onChange={e => setArrangements(prev => prev.map((a, i) => i === idx ? { ...a, name: e.target.value } : a))} placeholder="Nombre del arreglo..." className="min-w-[180px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none" />
                                         <select value={arr.choirId ?? ""} onChange={e => setArrangements(prev => prev.map((a, i) => i === idx ? { ...a, choirId: e.target.value ? Number(e.target.value) : null } : a))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700">
@@ -502,12 +561,9 @@ export function SongForm() {
                                             {parishData.choirs.map(c => <option key={c.choirId} value={c.choirId}>{c.choirName}</option>)}
                                         </select>
                                         <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-600">
-                                            <input type="checkbox" checked={Boolean(arr.isDefault)} onChange={e => setArrangements(prev => prev.map((a, i) => ({ ...a, isDefault: i === idx ? e.target.checked : false })))} className="accent-emerald-600" />
-                                            Predeterminado
+                                            <input type="checkbox" checked={Boolean(arr.isDefault)} onChange={e => setArrangements(prev => prev.map((a, i) => ({ ...a, isDefault: i === idx ? e.target.checked : false })))} className="accent-emerald-600" /> Predeterminado
                                         </label>
-                                        <button type="button" onClick={() => removeArrangement(idx)} className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Eliminar versión de arreglo">
-                                            <Trash2 size={14} />
-                                        </button>
+                                        <button type="button" onClick={() => removeArrangement(idx)} className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Eliminar versión de arreglo"><Trash2 size={14} /></button>
                                     </div>
                                 );
                             })}
@@ -517,8 +573,7 @@ export function SongForm() {
 
                 <div className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
                     {(["sections", "tabs", "categories", "links"] as const).map(tab => (
-                        <button key={tab} type="button" onClick={() => setActiveTab(tab)}
-                            className={`rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition sm:text-sm ${activeTab === tab ? "bg-[#00a8c6] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                        <button key={tab} type="button" onClick={() => setActiveTab(tab)} className={`rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition sm:text-sm ${activeTab === tab ? "bg-[#00a8c6] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
                             {tab === "sections" && `Secciones (${sections.length})`}
                             {tab === "tabs" && `Tablaturas (${tabs.length})`}
                             {tab === "categories" && `Categorías (${selectedCategoryIds.length})`}
@@ -559,7 +614,7 @@ export function SongForm() {
                                                         </select>
                                                     )}
 
-                                                    <input ref={el => { lineRefs.current[key] = el; }} value={det.songText} onChange={e => updateDetailText(sIdx, dIdx, e.target.value)} placeholder={det.typeDetailId === 4 ? "Notas, acordes o indicaciones del arreglo..." : ""} className="min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
+                                                    <input ref={el => { lineRefs.current[key] = el; }} value={det.songText} onChange={e => updateDetailText(sIdx, dIdx, e.target.value)} placeholder={det.typeDetailId === 4 ? "Notas, acordes o indicaciones..." : ""} className="min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-sm focus:border-[#00a8c6] focus:bg-white focus:outline-none" />
 
                                                     {det.typeDetailId === 3 && (
                                                         <button type="button" onClick={() => openVoiceSelector(key, sIdx, dIdx, det.songText)} className="inline-flex items-center gap-1 rounded-xl border border-[#00a8c6]/30 bg-[#00a8c6]/10 px-3 py-1.5 text-xs font-semibold text-[#008da5] hover:bg-[#00a8c6]/20">
@@ -567,10 +622,99 @@ export function SongForm() {
                                                         </button>
                                                     )}
 
+                                                    {dIdx > 0 && (
+                                                        <select
+                                                            value=""
+                                                            onChange={e => {
+                                                                if (e.target.value) {
+                                                                    splitSectionFromLine(sIdx, dIdx, Number(e.target.value));
+                                                                }
+                                                            }}
+                                                            title="Crear nueva sección desde esta línea hacia abajo"
+                                                            className="rounded-xl border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-800"
+                                                        >
+                                                            <option value="">✂ Dividir aquí...</option>
+                                                            {catalogs.sectionTypes.map((ts: any) => (
+                                                                <option key={ts.id} value={ts.id}>
+                                                                    Nueva: {ts.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    )}
+
                                                     <button type="button" onClick={() => removeDetail(sIdx, dIdx)} title="Eliminar línea" className="rounded-xl border border-slate-200 p-1.5 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">
                                                         <Trash2 size={14} />
                                                     </button>
                                                 </div>
+
+                                                {det.typeDetailId === 2 && (() => {
+                                                    const notes = extractMelodyNotes(det.songText);
+                                                    if (notes.length === 0) return null;
+                                                    const isPlaying = playingMelodyKey === key;
+
+                                                    return (
+                                                        <div className="ml-10 flex flex-wrap items-center gap-2 rounded-xl border border-purple-200 bg-purple-50/60 p-2 text-xs">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    stopMelodyRef.current?.();
+                                                                    setStepMelodyState(null);
+                                                                    if (isPlaying) {
+                                                                        setPlayingMelodyKey(null);
+                                                                        return;
+                                                                    }
+                                                                    setPlayingMelodyKey(key);
+                                                                    stopMelodyRef.current = playMelodyLine(
+                                                                        det.songText,
+                                                                        det.noteDurations,
+                                                                        melodyNoteDuration,
+                                                                        () => setPlayingMelodyKey(null)
+                                                                    );
+                                                                }}
+                                                                className="rounded-lg bg-purple-700 px-2.5 py-1 font-bold text-white hover:bg-purple-800"
+                                                            >
+                                                                {isPlaying ? "■ Detener" : "▶ Línea"}
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    stopMelodyRef.current?.();
+                                                                    setPlayingMelodyKey(null);
+                                                                    const nextIdx =
+                                                                        stepMelodyState?.key === key
+                                                                            ? (stepMelodyState.index + 1) % notes.length
+                                                                            : 0;
+                                                                    const dur = det.noteDurations?.[nextIdx] ?? melodyNoteDuration;
+                                                                    playSingleMelodyNote(notes[nextIdx], dur);
+                                                                    setStepMelodyState({ key, index: nextIdx });
+                                                                }}
+                                                                className="rounded-lg border border-purple-300 bg-white px-2.5 py-1 font-bold text-purple-800 hover:bg-purple-100"
+                                                            >
+                                                                ⏭ Nota ({stepMelodyState?.key === key ? `${stepMelodyState.index + 1}/${notes.length}` : `1/${notes.length}`})
+                                                            </button>
+
+                                                            <div className="flex flex-wrap gap-1.5">
+                                                                {notes.map((n, nIdx) => {
+                                                                    const dur = det.noteDurations?.[nIdx] ?? melodyNoteDuration;
+                                                                    const isCurrentStep =
+                                                                        stepMelodyState?.key === key && stepMelodyState.index === nIdx;
+                                                                    return (
+                                                                        <div
+                                                                            key={nIdx}
+                                                                            className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 font-mono ${isCurrentStep ? "border-purple-600 bg-purple-200" : "border-purple-200 bg-white"}`}
+                                                                        >
+                                                                            <span className="font-bold text-purple-900">{n}</span>
+                                                                            <button type="button" onClick={() => updateMelodyNoteDurationAt(sIdx, dIdx, nIdx, -0.05, notes.length)} className="rounded bg-slate-100 px-1 font-bold text-slate-700 hover:bg-slate-200">-</button>
+                                                                            <span className="text-[11px] text-slate-600">{dur.toFixed(2)}s</span>
+                                                                            <button type="button" onClick={() => updateMelodyNoteDurationAt(sIdx, dIdx, nIdx, 0.05, notes.length)} className="rounded bg-slate-100 px-1 font-bold text-slate-700 hover:bg-slate-200">+</button>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })()}
                                                 {voiceError[key] && <p className="pl-10 text-xs font-medium text-amber-700">{voiceError[key]}</p>}
                                                 {det.voices && det.voices.length > 0 && (
                                                     <div className="flex flex-wrap gap-1.5 pl-10">
@@ -663,5 +807,3 @@ export function SongForm() {
 }
 
 export default SongForm;
-
-

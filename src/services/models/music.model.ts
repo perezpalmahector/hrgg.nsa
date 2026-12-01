@@ -46,6 +46,7 @@ export interface SongDetailLine {
   lineOrder: number;
   songText: string;
   voices?: DetailVoice[];
+  noteDurations?: number[] | null;
 }
 
 export interface SongSection {
@@ -90,6 +91,7 @@ export interface Song {
   sections?: SongSection[];
   tabs?: SongTab[];
   links?: SongLink[];
+  melodyNoteDuration?: number;
 }
 
 export interface PlaylistItem {

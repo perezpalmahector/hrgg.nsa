@@ -85,6 +85,7 @@ export const schemasService = {
             chord,
             capo_tasto,
             is_strophic,
+            melody_note_duration,
             authors ( name ),
             categories:song_types ( id, name ),
             arrangements:song_arrangements ( id, choir_id, name, description, is_default ),
@@ -100,6 +101,7 @@ export const schemasService = {
                 arrangement_id,
                 line_order,
                 song_text,
+                note_durations,
                 voices:song_detail_voices (
                   choir_id,
                   arrangement_name,

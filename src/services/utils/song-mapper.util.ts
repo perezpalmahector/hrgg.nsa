@@ -34,6 +34,7 @@ export function mapSupabaseSongToDetailSong(
     tonality: raw.chord,
     capotraste: raw.capo_tasto ?? undefined,
     isStrophic: raw.is_strophic ?? true,
+    melodyNoteDuration: Number(raw.melody_note_duration ?? 0.3),
     choirId,
     arrangements,
     authors: raw.authors ?? [],
@@ -65,6 +66,9 @@ export function mapSupabaseSongToDetailSong(
           arrangementId: det.arrangement_id ?? null,
           order: det.line_order,
           text: det.song_text,
+          noteDurations: Array.isArray(det.note_durations)
+            ? det.note_durations
+            : null,
           voices: (det.voices ?? [])
             .filter((v: any) => v.choir_id === null || v.choir_id === choirId)
             .map((v: any) => ({
