@@ -251,6 +251,7 @@ export function ChoirSongs() {
                         song={selectedSong}
                         songs={songs}
                         mode={selectedMode}
+                        choirName={choir?.choirName}
                         onClose={() => setSelectedSong(null)}
                         onNavigate={handleNavigate}
                     />
