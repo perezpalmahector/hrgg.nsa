@@ -1,6 +1,16 @@
 {
   "news": [
     {
+      "newId": 29,
+      "newDate": "2026-12-12T04:30:00",
+      "newDates": "12 de Diciembre 2026 a las 4:30am",
+      "newShort": "Festividad de la Virgen de Guadalupe",
+      "newDescription": "<div style='font-family: Arial, sans-serif; color: #333; line-height: 1.6;'><p style='font-style: italic; color: #555; background: #f4faf6; padding: 10px; border-left: 4px solid #0b6623; margin-top: 5px;'>¿No estoy yo aquí, que soy tu Madre?</p><h4 style='color: #0b6623; margin-bottom: 5px;'>🌹 12 de Diciembre, 2026 - Día de la Virgen de Guadalupe:</h4><ul style='list-style-type: none; padding-left: 0;'><li style='margin-bottom: 10px;'>🎺 <b>4:30 AM</b> - Mañanitas con Mariachi</li><li style='margin-bottom: 5px;'>🙏 <b>Horarios de Santa Misa:</b></li><li style='list-style-type: none; padding-left: 15px;'>⛪ <b>5:30 AM</b> - Santa Misa</li><li style='list-style-type: none; padding-left: 15px;'>⛪ <b>10:00 AM</b> - Santa Misa</li><li style='list-style-type: none; padding-left: 15px;'>⛪ <b>1:00 PM</b> - Santa Misa</li><li style='list-style-type: none; padding-left: 15px;'>⛪ <b>6:00 PM</b> - Santa Misa</li></ul><p style='margin-top: 15px; font-weight: bold; color: #0b6623; text-align: center; font-size: 1.1em;'>👨‍👩‍👧‍👦 Celebremos juntos en comunidad a nuestra Madre del Tepeyac. ¡Te esperamos!</p></div>",
+      "groupId": 0,
+      "media": "vg2026.jpg",
+      "cropImages": false
+    },    
+    {
       "newId": 28,
       "newDate": "2026-12-03T18:00:00",
       "newDates": "03 de Diciembre al 11 de Diciembre 2026 a las 6pm",
